@@ -23,6 +23,24 @@ export const QUESTION_STATUSES = [
 /** 题目状态 */
 export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
 
+/**
+ * 批量提交的**响应专用**状态：题干不完整，未入库（进「待重拍」清单）
+ *
+ * ⚠️ 它不是 `teach_wrong_questions.status` 的取值，库里永远不会出现这一行 ——
+ * 只在 `POST /capture/:imageId/questions` 的返回里标记「这一项被服务端主动跳过了」。
+ * 必须有它：只把跳过的题从数组里删掉，agent 无法区分「服务端按规则跳过」与
+ * 「服务端少收了一题」，后者的表现是错题无声消失。
+ */
+export const QUESTION_INCOMPLETE = 'incomplete';
+
+/**
+ * 一次批量提交允许的最大题数
+ *
+ * 注：实测一页 6 题（设计 §12.1），50 是「整页 + 少量补拍」的上限；
+ * 再大就该拆成多次提交 —— 单请求几百题会让一次校验失败重传整批
+ */
+export const QUESTION_BATCH_MAX = 50;
+
 /** 题型：填空 */
 export const TYPE_FILL = 'fill';
 /** 题型：选择 */
