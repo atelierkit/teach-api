@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "."
+  },
+  "files": [],
+  "references": [
+    { "path": "./apps/api/tsconfig.app.json" },
+    { "path": "./apps/worker/tsconfig.app.json" }
+  ]
+}
