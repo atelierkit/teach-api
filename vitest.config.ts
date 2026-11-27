@@ -23,6 +23,9 @@ export default defineConfig({
         // 保留这条是为了「以后新增的 fixture 不再进分母」——曾有一个人人都不引用的
         // fixture 留在仓库里，静默地把函数覆盖率拖低了 5 个函数。
         'apps/api/**/*.fixture.ts',
+        // 迁移是纯声明式 DDL（一条语句一次 queryRunner.query），没有分支可测；
+        // 它的正确性由「空库 run 后 schema diff = 0」验证，不是由单测的行覆盖率验证。
+        'apps/api/database/migrations/**',
       ],
       reporter: ['text', 'json-summary', 'html', 'lcov'],
       // 门槛设在实际值下方约 2-3 个百分点：既防回退，又不会因为一处小改动就红。

@@ -1,0 +1,11 @@
+// 内部依赖
+import { InitSchema1795815854626 } from './1795815854626-init-schema.js';
+
+/**
+ * 迁移登记表
+ *
+ * 注：TypeORM 需要**显式**拿到迁移类（ESM 下不能用 glob 字符串，
+ * `dist` 里也没有 `.ts` 源文件）。新建迁移后把类加进这个数组，
+ * 按时间戳升序；`AppDataSource`、`AppModule` 与 CLI 都只认这一处。
+ */
+export const MIGRATIONS: Function[] = [InitSchema1795815854626];

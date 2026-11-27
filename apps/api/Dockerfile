@@ -19,8 +19,10 @@ COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile --network-timeout 600000
 
 # 再拷源码并编译（nest build 会把 @shared 别名改写成相对路径）
+# 注：派生自 atelierkit/api 时这里还写着 `yarn build:api`（多应用时代的脚本名），
+# 但本仓库只有一个应用、脚本叫 `build`，照抄会让镜像构建直接失败。
 COPY . .
-RUN yarn build:api
+RUN yarn build
 
 # ---------- 运行阶段 ----------
 FROM node:24-alpine AS runtime

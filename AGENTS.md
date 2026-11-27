@@ -12,9 +12,10 @@
 | `apps/api/shared` | 跨模块共享：auth / token / user / role / operate / req / setting / setup / email / redis / queue / storage / monitor |
 | `apps/api/{auth,admin}` | 登录与访问控制、系统配置与日志 |
 | `apps/api/student` | 学生档案与家长关联（**权限判定的唯一入口**：`student.scope.ts` + `StudentService.scopeOf`） |
-| `apps/api/capture` | 采集图片（`teach_capture_images`）；M2 进行中，接口未启用 |
-| `apps/api/wrong-question` | 错题（`teach_wrong_questions`）；M2 进行中，接口未启用 |
+| `apps/api/capture` | 采集图片（`teach_capture_images`）；M2 已完成两接口 |
+| `apps/api/wrong-question` | 错题（`teach_wrong_questions`）；M2 已完成切题入库 |
 | `apps/api/shared/api-key` | 学生 API Key（`teach_api_keys`，**Key 即身份**，一人一把） |
+| `apps/api/database` | 数据源参数、实体清单 `ENTITIES`、迁移（**表结构的唯一来源**，见 `docs/database.md`） |
 | `apps/api/{knowledge,stats}` | 教辅项目新增业务（待建） |
 | `libs/` | 空占位，暂无共享库 |
 | `apps/api/test` | e2e 辅助 |
@@ -46,7 +47,8 @@
 
 | 约定 | 说明 |
 | --- | --- |
-| 表前缀 | 全部 `teach_`，审计表 `teach_xxx_logs` |
+| 表前缀 | 全部 `teach_`，审计表 `teach_xxx_logs`，迁移台账 `teach_migrations` |
+| **表结构** | **只由迁移决定，`synchronize` 恒为 `false`**。改实体必须配一条迁移（`yarn migration:generate`），新增实体还要登记进 `database/entities.ts` 的 `ENTITIES`（`entities.spec.ts` 会对着磁盘上的 `*.entity.ts` 核对）。命令与已有库的基线做法见 `docs/database.md` |
 | 两种凭据 | 浏览器 JWT（`TokenGuard`）与 agent `X-Api-Key`（`ApiKeyGuard` + `@RequireScope()`）**并存且互不替代** |
 | 错误形状 | 校验失败返回**逐字段**原因 `{ code, message, fields: [{ field, reason }] }`，agent 依赖它自愈 |
 | 录入幂等 | `dedupe_key = sha256(图片字节)`，重复上传返 `200 + deduped:true`（**不可返 409**，会让 agent 陷入重试） |
@@ -78,3 +80,4 @@
 
 - `.env` 从 `.env.example` 复制，**不入库**。
 - 数据库用独立库 `teach`（与 `atelierkit/api` 共用 PostgreSQL 实例，不同库）。
+- **启动不会建表**：新库先 `yarn migration:run`。`MIGRATIONS_RUN=true` 可让启动时自动迁移（单实例才开）。
