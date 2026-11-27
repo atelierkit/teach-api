@@ -12,7 +12,10 @@
 | `apps/api/shared` | 跨模块共享：auth / token / user / role / operate / req / setting / setup / email / redis / queue / storage / monitor |
 | `apps/api/{auth,admin}` | 登录与访问控制、系统配置与日志 |
 | `apps/api/student` | 学生档案与家长关联（**权限判定的唯一入口**：`student.scope.ts` + `StudentService.scopeOf`） |
-| `apps/api/{capture,wrong-question,knowledge,stats}` | 教辅项目新增业务（待建） |
+| `apps/api/capture` | 采集图片（`teach_capture_images`）；M2 进行中，接口未启用 |
+| `apps/api/wrong-question` | 错题（`teach_wrong_questions`）；M2 进行中，接口未启用 |
+| `apps/api/shared/api-key` | 学生 API Key（`teach_api_keys`，**Key 即身份**，一人一把） |
+| `apps/api/{knowledge,stats}` | 教辅项目新增业务（待建） |
 | `libs/` | 空占位，暂无共享库 |
 | `apps/api/test` | e2e 辅助 |
 

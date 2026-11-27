@@ -14,7 +14,9 @@ import {
 } from '@shared';
 import { AdminModule } from './admin/admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CaptureModule } from './capture/capture.module.js';
 import { StudentModule } from './student/student.module.js';
+import { WrongQuestionModule } from './wrong-question/wrong-question.module.js';
 import { VALIDATION_PIPE_OPTIONS } from './validation.options.js';
 
 /** 主模块 */
@@ -81,6 +83,8 @@ import { VALIDATION_PIPE_OPTIONS } from './validation.options.js';
     AuthModule,
     AdminModule,
     StudentModule,
+    CaptureModule,
+    WrongQuestionModule,
   ],
   providers: [
     // 注：全局守卫按注册顺序执行，初始化守卫必须排在令牌守卫之前

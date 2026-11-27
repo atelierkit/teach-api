@@ -27,6 +27,9 @@ export * from './operate/operate.entity.js';
 export * from './req/req.entity.js';
 export * from './setting/setting.entity.js';
 export * from './role/role.entity.js';
+// 导出学生 API Key（Key 即身份，供 ApiKeyGuard 与后台签发使用）
+export * from './api-key/api-key.entity.js';
+export * from './api-key/api-key.constant.js';
 // 导出角色常量（内置角色 ID，供 @Allow 与权限判定使用）
 export * from './role/role.constant.js';
 export * from './user/user.entity.js';
