@@ -6,6 +6,7 @@ import { SharedModule } from '@shared';
 import { StudentModule } from '../student/student.module.js';
 import { CaptureImageEntity } from './capture-image.entity.js';
 import { CaptureController } from './capture.controller.js';
+import { CaptureService } from './capture.service.js';
 
 /**
  * 采集模块
@@ -20,5 +21,6 @@ import { CaptureController } from './capture.controller.js';
     TypeOrmModule.forFeature([CaptureImageEntity]),
   ],
   controllers: [CaptureController],
+  providers: [CaptureService],
 })
 export class CaptureModule {}

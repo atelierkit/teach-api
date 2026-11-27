@@ -1,5 +1,10 @@
 // 外部依赖
 import type { ValidationPipeOptions } from '@nestjs/common';
+// 内部依赖
+import {
+  ValidationFailedException,
+  validationFieldsOf,
+} from '@shared';
 
 /**
  * 全局校验管道的统一配置（`app.module.ts` 的 `APP_PIPE` 用它，`app.pipe.spec.ts` 断言它）
@@ -12,9 +17,15 @@ import type { ValidationPipeOptions } from '@nestjs/common';
  * ⚠️ 刻意**不**开 `enableImplicitConversion`：它按反射类型隐式转换，`Boolean('false')`
  * 得到 `true` —— 所有 `@IsBoolean()` 字段（`status` / `allowInsecure` / `verify` 等）
  * 提交 `"false"` 会被静默改成开启。故数值字段一律在 DTO 上用 `@Transform` 显式转
- * （见 `data/query.dto.ts` 的 `toNumberOrUndefined`），别改回隐式转换。
+ * （见 `capture/capture.dto.ts` 的 `toNumberOrUndefined`），别改回隐式转换。
+ *
+ * ⚠️ `exceptionFactory` 把校验失败统一成**逐字段**的 `{ code, message, fields }`
+ * （见 `shared/common/validation.exception.ts`）：agent 靠 `fields[]` 知道该改哪一项，
+ * 只给一句 "Bad Request" 它只能整批重试。改成默认形状会让所有写接口的自愈能力失效。
  */
 export const VALIDATION_PIPE_OPTIONS: ValidationPipeOptions = {
   whitelist: true,
   transform: true,
+  exceptionFactory: (errors) =>
+    new ValidationFailedException(validationFieldsOf(errors)),
 };

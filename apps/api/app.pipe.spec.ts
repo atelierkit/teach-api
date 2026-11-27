@@ -90,4 +90,24 @@ describe('全局校验管道', () => {
   it('page 为非数字文本仍被拦成 400', async () => {
     await expect(pipe().transform({ page: 'abc' }, QUERY_META)).rejects.toThrow();
   });
+
+  it('拦截结果是逐字段的 { code, message, fields }，agent 靠 fields 自愈', async () => {
+    /** 校验失败的异常 */
+    const error = await pipe()
+      .transform({ page: 'abc' }, QUERY_META)
+      .catch((err: unknown) => err);
+    /** 响应体 */
+    const body = (error as { getResponse(): unknown }).getResponse() as {
+      code: string;
+      message: string;
+      fields: { field: string; reason: string }[];
+    };
+
+    expect(body.code).toBe('VALIDATION_FAILED');
+    expect(typeof body.message).toBe('string');
+    // 注：只回一句 "Bad Request" 的话，调用方只能整批重试；有了 field 才知道改哪一项
+    expect(body.fields.map((item) => item.field)).toContain('page');
+    // 注：同一字段的多条约束各占一行（NaN 同时不满足 @IsInt 与 @Min），顺序不做保证
+    expect(body.fields.map((item) => item.reason)).toContain('page 必须是整数');
+  });
 });

@@ -11,6 +11,7 @@ export * from './storage/storage.util.js';
 export * from './storage/local.storage.js';
 export * from './common/mask.util.js';
 export * from './common/retry-after.exception.js';
+export * from './common/validation.exception.js';
 export * from './user/password.util.js';
 export * from './user/user.constant.js';
 // 导出类型
