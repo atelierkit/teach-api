@@ -1,5 +1,11 @@
 // 外部依赖
-import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  AfterLoad,
+  Column,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 // 内部依赖
 import { CreateEntity, UpdateEntity } from '@shared';
 
@@ -112,4 +118,17 @@ export class StudentRelationEntity {
   /** 更新信息 */
   @Column(() => UpdateEntity)
   update!: UpdateEntity;
+
+  /**
+   * 长整型转数字
+   *
+   * 注：`bigint` 经 pg 驱动返回的是**字符串**，不转会让接口里 `confirmedAt` 是 `"1795…"`，
+   * 而同一份 JSON 里其它时间戳都是数字 —— 前端排序与差值计算会静默出错。
+   * 2026-11-27 真实库联调时暴露。
+   */
+  @AfterLoad()
+  loadNumbers() {
+    this.confirmedAt = this.confirmedAt ? Number(this.confirmedAt) : 0;
+    this.revokedAt = this.revokedAt ? Number(this.revokedAt) : 0;
+  }
 }

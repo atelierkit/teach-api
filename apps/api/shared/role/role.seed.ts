@@ -1,30 +1,26 @@
 // 外部依赖
-import type { EntityManager } from 'typeorm';
+import type { Repository } from 'typeorm';
 // 内部依赖
 import { BUILTIN_ROLES } from './role.constant.js';
-import { RoleEntity } from './role.entity.js';
+import type { RoleEntity } from './role.entity.js';
 
 /**
- * 写入内置角色
+ * 写入内置角色（admin / parent / student）
  *
  * 注 1：用 `orIgnore()` 而不是 upsert —— 管理员可能改过角色的名称与说明，
  * 每次启动都覆盖回去是把用户的编辑当垃圾。
- * 注 2：必须在初始化事务里调用，否则「管理员建好了、角色表还空着」，
- * 角色管理页会是白板。
+ * 注 2：挂在**应用启动**（`RoleService.onApplicationBootstrap`）而不是初始化事务里。
+ * 角色是"字典"：被误删后重启应能自愈。实测（2026-11-27）只挂在初始化路径上时，
+ * 启动只补了 admin，parent / student 要等初始化才出现 —— 两个写入点 = 两份真相。
  *
- * @param manager 事务管理器
- * @param userId 操作者用户ID（初始化时为 0）
- * @param reqId 请求ID
+ * @param roleRepository 角色存储器
  * @param at 操作时间（毫秒）
  */
 export async function seedRoles(
-  manager: EntityManager,
-  userId: number,
-  reqId: number,
+  roleRepository: Repository<RoleEntity>,
   at: number,
 ): Promise<void> {
-  await manager
-    .getRepository(RoleEntity)
+  await roleRepository
     .createQueryBuilder()
     .insert()
     .values(
@@ -34,8 +30,8 @@ export async function seedRoles(
         description: role.description,
         sort: role.sort,
         status: true,
-        create: { userId, at },
-        update: { userId, operate: 'setup', operateId: 0, reqId, at },
+        create: { userId: 0, at },
+        update: { userId: 0, operate: 'setup', operateId: 0, reqId: 0, at },
       })),
     )
     .orIgnore()

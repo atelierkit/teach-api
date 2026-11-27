@@ -11,7 +11,6 @@ import { timingSafeEqual } from 'crypto';
 // 内部依赖
 import { RetryAfterException } from '../common/retry-after.exception.js';
 import { RedisService } from '../redis/redis.service.js';
-import { seedRoles } from '../role/role.seed.js';
 import { SettingEntity } from '../setting/setting.entity.js';
 import { normalizeDevice } from '../token/token.util.js';
 import { hashPassword } from '../user/password.util.js';
@@ -136,24 +135,19 @@ export class SetupService {
         // 并发中被抢先：settings.code 是主键，只有一个请求能拿到 RETURNING 行
         throw new ConflictException('系统已完成初始化，无法重复创建管理员！');
       }
-      // 内置角色（admin / parent / student）：必须与管理员在同一事务里写入，
-      // 否则会出现「管理员建好了、角色表还是空的」
-      await seedRoles(manager, 0, reqId, at);
       /** 管理员用户 */
-      const result = await manager
-        .getRepository(UserEntity)
-        .insert({
-          username,
-          password,
-          passwordAt: at,
-          email,
-          name: (value.name ?? '').trim() || username,
-          avatar: (value.avatar ?? '').trim(),
-          roles: ['admin'],
-          status: true,
-          create: { userId: 0, at },
-          update: { userId: 0, operate: 'setup', operateId: 0, reqId, at },
-        });
+      const result = await manager.getRepository(UserEntity).insert({
+        username,
+        password,
+        passwordAt: at,
+        email,
+        name: (value.name ?? '').trim() || username,
+        avatar: (value.avatar ?? '').trim(),
+        roles: ['admin'],
+        status: true,
+        create: { userId: 0, at },
+        update: { userId: 0, operate: 'setup', operateId: 0, reqId, at },
+      });
       return Number(result.identifiers[0].id);
     });
     // 回填缓存，注：失败不影响初始化结果，下次 ready() 会回查数据库
