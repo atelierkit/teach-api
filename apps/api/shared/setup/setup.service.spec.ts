@@ -67,12 +67,28 @@ function managerStub(rows: unknown) {
   const insert = vi.fn(async (_value: unknown) => ({
     identifiers: [{ id: 7 }],
   }));
+  /**
+   * 角色种子用的链式构造器替身
+   *
+   * 注：初始化事务里除写管理员，还要 `seedRoles()` 写内置角色（`insert().values().orIgnore()`），
+   * 替身缺 `createQueryBuilder` 会让整组用例报 "is not a function"。
+   */
+  const roleQuery = {
+    insert: vi.fn(() => roleQuery),
+    values: vi.fn(() => roleQuery),
+    orIgnore: vi.fn(() => roleQuery),
+    execute: vi.fn(async () => ({})),
+  };
   return {
     manager: {
       query: vi.fn(async (_sql: string, _params: unknown[]) => rows),
-      getRepository: vi.fn(() => ({ insert })),
+      getRepository: vi.fn(() => ({
+        insert,
+        createQueryBuilder: () => roleQuery,
+      })),
     },
     insert,
+    roleQuery,
   };
 }
 
@@ -90,7 +106,7 @@ function serviceOf(options: { rows?: unknown } = {}) {
   /** 用户服务替身 */
   const userSrv = userServiceStub();
   /** 管理器替身 */
-  const { manager, insert } = managerStub(
+  const { manager, insert, roleQuery } = managerStub(
     'rows' in options ? options.rows : [[{ code: 'init' }]],
   );
   /** 数据源替身 */
@@ -106,7 +122,15 @@ function serviceOf(options: { rows?: unknown } = {}) {
     redis as unknown as RedisService,
     userSrv as unknown as UserService,
   );
-  return { service, redis, settingRepository, userSrv, dataSource, insert };
+  return {
+    service,
+    redis,
+    settingRepository,
+    userSrv,
+    dataSource,
+    insert,
+    roleQuery,
+  };
 }
 
 /** 合法的初始化入参 */
@@ -235,6 +259,18 @@ describe('SetupService', () => {
       const { service, redis } = serviceOf();
       await service.setup(VALUE, '', '127.0.0.1', '1.2.3.4');
       expect(redis.expire).toHaveBeenCalledWith('limit:ip:setup:1.2.3.4', 60);
+    });
+
+    it('初始化时一并写入内置角色，否则角色管理页会是空白', async () => {
+      /** 被测服务与替身 */
+      const { service, roleQuery } = serviceOf();
+
+      await service.setup(VALUE, '', '127.0.0.1', '1.2.3.4');
+
+      expect(roleQuery.execute).toHaveBeenCalledTimes(1);
+      /** 写入的角色行 */
+      const rows = roleQuery.values.mock.calls[0][0] as { id: string }[];
+      expect(rows.map((row) => row.id)).toEqual(['admin', 'parent', 'student']);
     });
 
     it('初始化成功：写入标记与管理员在同一事务，回填缓存并直接签发令牌', async () => {

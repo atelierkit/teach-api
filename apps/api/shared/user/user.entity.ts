@@ -44,7 +44,7 @@ export abstract class UserBaseEntity {
 }
 
 /** 用户表，增加登录名字段为唯一性索引 */
-@Entity('users')
+@Entity('teach_users')
 @Index('idx_users_username', ['username'], { unique: true })
 export class UserEntity extends UserBaseEntity {
   /** 用户ID */
@@ -154,7 +154,7 @@ export class UserEntity extends UserBaseEntity {
 }
 
 /** 用户日志表 */
-@Entity('users_logs')
+@Entity('teach_users_logs')
 export class UserLogEntity extends UserBaseEntity {
   /** 日志信息 */
   @Column(() => LogEntity)

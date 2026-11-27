@@ -27,6 +27,8 @@ export * from './operate/operate.entity.js';
 export * from './req/req.entity.js';
 export * from './setting/setting.entity.js';
 export * from './role/role.entity.js';
+// 导出角色常量（内置角色 ID，供 @Allow 与权限判定使用）
+export * from './role/role.constant.js';
 export * from './user/user.entity.js';
 // 导出基础服务（不依赖基类服务）
 export * from './queue/queue.service.js';

@@ -1,7 +1,11 @@
 // 外部依赖
 import { Entity, Column, PrimaryColumn } from 'typeorm';
 // 内部依赖
-import { CreateEntity, LogEntity, UpdateEntity } from '../common/common.entity.js';
+import {
+  CreateEntity,
+  LogEntity,
+  UpdateEntity,
+} from '../common/common.entity.js';
 
 /** 角色基类表 */
 export abstract class RoleBaseEntity {
@@ -27,7 +31,7 @@ export abstract class RoleBaseEntity {
 }
 
 /** 角色表 */
-@Entity('roles')
+@Entity('teach_roles')
 export class RoleEntity extends RoleBaseEntity {
   /** id */
   @PrimaryColumn({ type: 'text', name: 'id', comment: 'id' })
@@ -39,7 +43,7 @@ export class RoleEntity extends RoleBaseEntity {
 }
 
 /** 角色日志表 */
-@Entity('roles_logs')
+@Entity('teach_roles_logs')
 export class RoleLogEntity extends RoleBaseEntity {
   /** 日志信息 */
   @Column(() => LogEntity)

@@ -2,7 +2,7 @@
 import { Entity, Column, PrimaryColumn, Index, AfterLoad } from 'typeorm';
 
 /** 请求日志表 */
-@Entity('req_logs')
+@Entity('teach_req_logs')
 export class ReqEntity {
   /** 请求ID */
   @PrimaryColumn({ type: 'bigint', name: 'req_id', comment: '请求ID' })

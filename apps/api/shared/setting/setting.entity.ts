@@ -19,7 +19,7 @@ export abstract class SettingBaseEntity {
 }
 
 /** 配置表 */
-@Entity('settings')
+@Entity('teach_settings')
 export class SettingEntity extends SettingBaseEntity {
   /** 配置编码 */
   @PrimaryColumn({ type: 'text', name: 'code', comment: '配置编码' })
@@ -31,7 +31,7 @@ export class SettingEntity extends SettingBaseEntity {
 }
 
 /** 配置日志表 */
-@Entity('settings_logs')
+@Entity('teach_settings_logs')
 export class SettingLogEntity extends SettingBaseEntity {
   /** 日志信息 */
   @Column(() => LogEntity)

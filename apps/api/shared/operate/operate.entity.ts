@@ -9,7 +9,7 @@ import {
 } from 'typeorm';
 
 /** 操作序号表 */
-@Entity('operates')
+@Entity('teach_operates')
 export class OperateEntity {
   /** 操作序号 */
   @PrimaryGeneratedColumn({ type: 'bigint', name: 'id', comment: '操作序号' })
