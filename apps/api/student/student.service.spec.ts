@@ -1,7 +1,18 @@
 // 外部依赖
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 // 内部依赖
+import {
+  RELATION_ACTIVE,
+  RELATION_PARENT,
+  RELATION_REVOKED,
+  RELATION_SOURCE_ADMIN,
+  StudentRelationEntity,
+} from './student-relation.entity.js';
 import { StudentEntity } from './student.entity.js';
 import { StudentService } from './student.service.js';
 
@@ -200,5 +211,323 @@ describe('按 ID 直取学生（Key 通道专用）', () => {
     const { service } = serviceOf({ students: [] });
 
     await expect(service.showById(404)).resolves.toBeNull();
+  });
+});
+
+describe('学生列表的关键字查询', () => {
+  it('去掉首尾空白后用 ILIKE（英文名也要能忽略大小写）', async () => {
+    const { service, studentRepository } = serviceOf({ roles: ['admin'] });
+
+    await service.list(1, { keyword: ' Qi ' });
+
+    /** 查询条件里的 name */
+    const arg = studentRepository.find.mock.calls[0][0] as {
+      where: { name?: { _type: string; _value: string } };
+    };
+    expect(arg.where.name?._type).toBe('ilike');
+    expect(arg.where.name?._value).toBe('%Qi%');
+  });
+
+  it('纯空白关键字等同不筛选（不能变成 `%%` 之外的多余条件）', async () => {
+    const { service, studentRepository } = serviceOf({ roles: ['admin'] });
+
+    await service.list(1, { keyword: '   ' });
+
+    /** 查询条件 */
+    const arg = studentRepository.find.mock.calls[0][0] as {
+      where: { name?: unknown };
+    };
+    expect(arg.where.name).toBeUndefined();
+  });
+});
+
+describe('修改学生档案', () => {
+  it('管理员改档时去首尾空白，并记下操作类型与请求ID', async () => {
+    const { service, studentRepository } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 7, name: '小明' })],
+    });
+
+    await service.update(1, 7, { name: ' 小红 ', grade: ' 九年级 ' }, 88);
+
+    /** 更新条件与内容 */
+    const [criteria, value] = studentRepository.update.mock.calls[0] as [
+      { id: number },
+      { name: string; grade: string; update: Record<string, unknown> },
+    ];
+    expect(criteria).toEqual({ id: 7 });
+    expect(value.name).toBe('小红');
+    expect(value.grade).toBe('九年级');
+    expect(value.update).toMatchObject({ operate: 'update', reqId: 88 });
+  });
+
+  it('只传一个字段时不动另一个字段（避免把年级清空）', async () => {
+    const { service, studentRepository } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 7 })],
+    });
+
+    await service.update(1, 7, { name: '小红' }, 88);
+
+    /** 更新内容 */
+    const [, value] = studentRepository.update.mock.calls[0] as [
+      unknown,
+      Record<string, unknown>,
+    ];
+    expect(value.name).toBe('小红');
+    expect('grade' in value).toBe(false);
+  });
+
+  it('家长改别人名下的学生 → 404 且不写库', async () => {
+    const { service, studentRepository } = serviceOf({
+      roles: ['parent'],
+      students: [studentOf({ id: 9 })],
+    });
+
+    await expect(
+      service.update(2, 9, { name: '小红' }, 88),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(studentRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('学生不能改档（连自己的也不行）→ 403', async () => {
+    const { service, studentRepository } = serviceOf({
+      roles: ['student'],
+      ownStudentId: 42,
+      students: [studentOf({ id: 42 })],
+    });
+
+    await expect(
+      service.update(7, 42, { name: '小红' }, 88),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(studentRepository.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('关联账号的查询与维护', () => {
+  /**
+   * 造一条关联记录
+   *
+   * @param partial 覆盖字段
+   * @returns 关联实体
+   */
+  function relationOf(
+    partial: Partial<StudentRelationEntity> = {},
+  ): StudentRelationEntity {
+    return {
+      id: 5,
+      studentId: 7,
+      userId: 2,
+      relation: RELATION_PARENT,
+      status: RELATION_ACTIVE,
+      source: RELATION_SOURCE_ADMIN,
+      confirmedAt: 1000,
+      revokedAt: 0,
+      ...partial,
+    } as StudentRelationEntity;
+  }
+
+  /**
+   * 构造用户查询替身：区分「当前操作人」与「被关联的账号」
+   *
+   * @param actingId 当前操作人的ID
+   * @param actingRoles 当前操作人的角色
+   * @param target 被关联账号，null 表示不存在
+   * @returns userSrv.show 的实现
+   */
+  function showOf(
+    actingId: number,
+    actingRoles: string[],
+    target: { id: number; roles: string[] } | null,
+  ) {
+    return async (id: number) => {
+      if (id === actingId) {
+        return { id, roles: actingRoles };
+      }
+      return target && id === target.id ? { ...target } : null;
+    };
+  }
+
+  it('非管理员看关联列表 → 403', async () => {
+    const { service, relationRepository } = serviceOf({ roles: ['parent'] });
+
+    await expect(service.relationsOf(2, 7)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(relationRepository.find).not.toHaveBeenCalled();
+  });
+
+  it('管理员看关联列表时按学生过滤', async () => {
+    const { service, relationRepository } = serviceOf({ roles: ['admin'] });
+    relationRepository.find.mockResolvedValue([relationOf()]);
+
+    const rows = await service.relationsOf(1, 7);
+
+    expect(rows[0]).toMatchObject({
+      id: 5,
+      userId: 2,
+      relation: RELATION_PARENT,
+      status: RELATION_ACTIVE,
+      confirmedAt: 1000,
+    });
+    /** 查询条件 */
+    const arg = relationRepository.find.mock.calls[0][0] as {
+      where: { studentId: number };
+    };
+    expect(arg.where.studentId).toBe(7);
+  });
+
+  it('绑定给不存在的学生 → 404', async () => {
+    const { service } = serviceOf({ roles: ['admin'], students: [] });
+
+    await expect(
+      service.bind(1, 404, { userId: 2 }, 88),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('绑定的目标账号不存在 → 400', async () => {
+    const { service, userSrv, relationRepository } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 7 })],
+    });
+    userSrv.show.mockImplementation(
+      showOf(1, ['admin'], null) as unknown as (id: number) => Promise<unknown>,
+    );
+
+    await expect(
+      service.bind(1, 7, { userId: 2 }, 88),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(relationRepository.insert).not.toHaveBeenCalled();
+  });
+
+  it('只能关联家长或老师账号（学生账号不能绑成家长）→ 400', async () => {
+    const { service, userSrv, relationRepository } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 7 })],
+    });
+    userSrv.show.mockImplementation(
+      showOf(1, ['admin'], {
+        id: 2,
+        roles: ['student'],
+      }) as unknown as (id: number) => Promise<unknown>,
+    );
+
+    await expect(
+      service.bind(1, 7, { userId: 2 }, 88),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(relationRepository.insert).not.toHaveBeenCalled();
+  });
+
+  it('首次绑定写入 active 行，source 记为管理员手工（不是"学生出码"）', async () => {
+    const { service, userSrv, relationRepository } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 7 })],
+    });
+    userSrv.show.mockImplementation(
+      showOf(1, ['admin'], {
+        id: 2,
+        roles: ['parent'],
+      }) as unknown as (id: number) => Promise<unknown>,
+    );
+    // 第一次查「有没有既有关系」→ 没有；写入后按 id 复查 → 拿到新建的行
+    relationRepository.findOne
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(relationOf({ confirmedAt: 1795782030833 }));
+
+    const view = await service.bind(1, 7, { userId: 2 }, 88);
+
+    /** 写入的关联行 */
+    const row = relationRepository.insert.mock.calls[0][0] as Record<
+      string,
+      unknown
+    >;
+    expect(row).toMatchObject({
+      studentId: 7,
+      userId: 2,
+      relation: RELATION_PARENT,
+      status: RELATION_ACTIVE,
+      source: RELATION_SOURCE_ADMIN,
+      revokedAt: 0,
+    });
+    expect(view.id).toBe(5);
+  });
+
+  it('重复绑定幂等：已有 active 行时不再插新行（唯一索引也不允许）', async () => {
+    const { service, userSrv, relationRepository } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 7 })],
+    });
+    userSrv.show.mockImplementation(
+      showOf(1, ['admin'], {
+        id: 2,
+        roles: ['parent'],
+      }) as unknown as (id: number) => Promise<unknown>,
+    );
+    relationRepository.findOne.mockResolvedValue(relationOf());
+
+    const view = await service.bind(1, 7, { userId: 2 }, 88);
+
+    expect(relationRepository.insert).not.toHaveBeenCalled();
+    expect(relationRepository.update).not.toHaveBeenCalled();
+    expect(view.id).toBe(5);
+  });
+
+  it('曾经解除过的关系重新激活同一行，保留历史而不是插新行', async () => {
+    const { service, userSrv, relationRepository } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 7 })],
+    });
+    userSrv.show.mockImplementation(
+      showOf(1, ['admin'], {
+        id: 2,
+        roles: ['parent'],
+      }) as unknown as (id: number) => Promise<unknown>,
+    );
+    relationRepository.findOne
+      .mockResolvedValueOnce(
+        relationOf({ status: RELATION_REVOKED, revokedAt: 1700 }),
+      )
+      .mockResolvedValueOnce(relationOf({ revokedAt: 0 }));
+
+    await service.bind(1, 7, { userId: 2 }, 88);
+
+    /** 重新激活写入的内容 */
+    const [, value] = relationRepository.update.mock.calls[0] as [
+      { id: number },
+      Record<string, unknown>,
+    ];
+    expect(value).toMatchObject({
+      status: RELATION_ACTIVE,
+      revokedAt: 0,
+      update: expect.objectContaining({ operate: 'bind' }),
+    });
+    expect(relationRepository.insert).not.toHaveBeenCalled();
+  });
+
+  it('解除关联置为 revoked 并记录时间，不删行', async () => {
+    const { service, relationRepository } = serviceOf({ roles: ['admin'] });
+    relationRepository.findOne.mockResolvedValue(relationOf());
+
+    await expect(service.unbind(1, 7, 5, 88)).resolves.toEqual({ ok: true });
+
+    /** 更新条件与内容 */
+    const [criteria, value] = relationRepository.update.mock.calls[0] as [
+      { id: number },
+      Record<string, unknown>,
+    ];
+    expect(criteria).toEqual({ id: 5 });
+    expect(value.status).toBe(RELATION_REVOKED);
+    expect(value.revokedAt).toBeGreaterThan(0);
+    expect(value.update).toMatchObject({ operate: 'unbind', reqId: 88 });
+  });
+
+  it('解除不存在的关联（或不属于该学生的关联）→ 404', async () => {
+    const { service, relationRepository } = serviceOf({ roles: ['admin'] });
+    relationRepository.findOne.mockResolvedValue(null);
+
+    await expect(service.unbind(1, 7, 99, 88)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(relationRepository.update).not.toHaveBeenCalled();
   });
 });

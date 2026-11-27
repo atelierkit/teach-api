@@ -27,4 +27,18 @@ describe('CaptureImageEntity', () => {
     );
     expect(column?.options.type).toBe('text');
   });
+
+  it('字节数在加载时从字符串转成数字', () => {
+    // 注：`bigint` 经 pg 驱动返回字符串，不转换会让前端拿 "284000" 做比较
+    const image = new CaptureImageEntity();
+    image.bytes = '284000' as unknown as number;
+    image.loadNumbers();
+    expect(image.bytes).toBe(284000);
+  });
+
+  it('字节数缺失时归 0，而不是 NaN', () => {
+    const image = new CaptureImageEntity();
+    image.loadNumbers();
+    expect(image.bytes).toBe(0);
+  });
 });
