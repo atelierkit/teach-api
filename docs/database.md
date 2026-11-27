@@ -75,8 +75,35 @@ VALUES (1795815854626, 'InitSchema1795815854626');
 
 之后 `yarn migration:show` 应显示 `[X] InitSchema1795815854626`，新迁移可以正常叠加。
 
-**B. 重建（数据可丢时更干净）** —— 删库重建，再按第 4 节走一遍。
+**B. 重建（数据可丢时更干净）** —— 清空 `public` 再按第 4 节走一遍。
 `teach_dev` 里只有测试数据，B 往往比 A 更省事；生产/预演库走 A。
+
+**⚠️ B 方案有三步，漏掉任何一步都会卡住**（2026-11-28 实测）：
+
+```sql
+-- 1) 清空结构。DROP/CREATE DATABASE 需要 CREATEDB 权限，业务账号通常没有，
+--    所以走「重建 schema」；owner 与 USAGE 要还原成 PG 15+ 的默认值
+DROP SCHEMA public CASCADE;
+CREATE SCHEMA public;
+ALTER SCHEMA public OWNER TO pg_database_owner;
+GRANT USAGE ON SCHEMA public TO PUBLIC;
+```
+```bash
+yarn migration:run      # 2) 建 13 张表 + 32 个索引，台账记一行
+yarn migration:show     #    [X] InitSchema1795815854626
+```
+
+```text
+-- 3) 清 Redis（REDIS_DB）里的派生状态，否则"初始化"永远是完成状态：
+DEL init                -- ← 关键：ready() 先看这个无 TTL 的缓存标记，
+                        --   库已清空但它还留着 ⇒ /passport/init 仍返回 true、
+                        --   /passport/setup 直接 409「系统已完成初始化」
+DEL token:*             -- 旧令牌指向已不存在的用户，属死数据
+```
+`reqId`、`limit:ip:*` 不必动（前者是自增请求号，后者自带 TTL）。
+
+清完之后 `/passport/init` 应返回 `{"initialized":false}`，再走一次 `/passport/setup`
+（`X-Setup-Token` 取 `.env` 的 `SETUP_TOKEN`）重建管理员，内置角色由启动时的 `seedRoles` 自动补齐。
 
 ## 6. 改表结构的流程
 
@@ -105,6 +132,23 @@ VALUES (1795815854626, 'InitSchema1795815854626');
 | `migration:revert` | 13 张表全部删掉，只剩台账表（`down` 只删表：索引随表消失，见下） |
 | 收尾 | `mig_verify` schema 已 `drop cascade`；`public` 仍是 13 张表 |
 | 应用启动（`synchronize=false` 连 `teach_dev`） | `Nest application successfully started`，内置角色补齐正常 |
+
+### 7.1 真实空库重建（2026-11-28，按 §5 的 B 方案执行）
+
+上表的验证是在临时 schema 里做的。当天随后按 B 方案把 `teach_dev` **真的清空重建**了一遍，
+结果与临时 schema 一致，并暴露了一个临时 schema 验不出来、而重建一定遇到的问题（见 §5 第 3 步）：
+
+| 步骤 | 结果 |
+| --- | --- |
+| 重建前备份 | 13 张表逐表导出 JSON（39 KB，含 2 用户 / 3 学生 / 5 Key / 2 图 / 3 题 / 64 条请求日志） |
+| `DROP SCHEMA public CASCADE` + 建回 + 还原 owner/USAGE | `public` 表数 0，owner `pg_database_owner` |
+| `yarn migration:run` | 成功；`public` 14 张表（13 + `teach_migrations`）、46 个索引（45 + 台账主键）、6 个非主键唯一索引 |
+| 结构 ↔ 实体 schema diff | `up=0 down=0` |
+| `yarn migration:show` | `[X] InitSchema1795815854626` |
+| 启动应用 | `successfully started`；`seedRoles` 写入 admin / parent / student 三个内置角色 |
+| 清 Redis（`init` + `token:*`）后 `/passport/init` | `{"initialized":false}` |
+| `/passport/setup` 重建管理员 | `201`，admin 落库、`teach_settings` 写入 `init` 标记 |
+| 登录 / 登出 | `POST /passport/login` 200，`DELETE /user/logout` 200，令牌已回收 |
 
 两个实现细节值得记下来：
 
