@@ -11,6 +11,7 @@
 | `apps/api` | 唯一的应用（NestJS，ESM） |
 | `apps/api/shared` | 跨模块共享：auth / token / user / role / operate / req / setting / setup / email / redis / queue / storage / monitor |
 | `apps/api/{auth,admin}` | 登录与访问控制、系统配置与日志 |
+| `apps/api/student` | 学生档案与家长关联（**权限判定的唯一入口**：`student.scope.ts` + `StudentService.scopeOf`） |
 | `apps/api/{capture,wrong-question,knowledge,stats}` | 教辅项目新增业务（待建） |
 | `libs/` | 空占位，暂无共享库 |
 | `apps/api/test` | e2e 辅助 |
@@ -46,7 +47,8 @@
 | 两种凭据 | 浏览器 JWT（`TokenGuard`）与 agent `X-Api-Key`（`ApiKeyGuard` + `@RequireScope()`）**并存且互不替代** |
 | 错误形状 | 校验失败返回**逐字段**原因 `{ code, message, fields: [{ field, reason }] }`，agent 依赖它自愈 |
 | 录入幂等 | `dedupe_key = sha256(图片字节)`，重复上传返 `200 + deduped:true`（**不可返 409**，会让 agent 陷入重试） |
-| 权限 | 禁止散落 `role === 'xxx'`；一律走 `canReadStudent` / `canManageStudent` 并叠加 `scopeFilter` |
+| 权限 | 禁止散落 `role === 'xxx'`；纯函数在 `apps/api/student/student.scope.ts`（`resolveStudentScope` / `canAccessStudent` / `canAdministerStudents`），运行时入口是 `StudentService.scopeOf()`。**越权一律抛 404 而不是 403**，避免泄露「这个 ID 存在」 |
+| 角色 | 内置 `admin` / `parent` / `student` 由初始化事务写入 `teach_roles`（`seedRoles`），`teacher` 预留未启用 |
 | 文件存储 | 走 `shared/storage` 的 `FileStorage` 接口，不要直接 `fs.writeFile` |
 
 ## 日志口径
