@@ -20,8 +20,8 @@ export default defineConfig({
         // e2e 用例本身不是被测代码，而且它需要真实 PG + Redis
         'apps/api/test/**',
         // 测试脚手架（fixture）不是生产代码：它们给用例造数据，自身没有分支逻辑可测。
-        // 不排除的话，一个没人引用的 fixture 会静默拖低整体覆盖率
-        // （实测 `shared/common/select.fixture.ts` 贡献 5 个 0% 函数 / 27 条 0% 语句）。
+        // 保留这条是为了「以后新增的 fixture 不再进分母」——曾有一个人人都不引用的
+        // fixture 留在仓库里，静默地把函数覆盖率拖低了 5 个函数。
         'apps/api/**/*.fixture.ts',
       ],
       reporter: ['text', 'json-summary', 'html', 'lcov'],
