@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 // 内部依赖
 import { SharedModule } from '@shared';
 import { StudentRelationEntity } from './student-relation.entity.js';
+import { StudentKeyController } from './student-key.controller.js';
 import { StudentController } from './student.controller.js';
 import { StudentEntity } from './student.entity.js';
 import { StudentService } from './student.service.js';
@@ -19,7 +20,7 @@ import { StudentService } from './student.service.js';
     SharedModule,
     TypeOrmModule.forFeature([StudentEntity, StudentRelationEntity]),
   ],
-  controllers: [StudentController],
+  controllers: [StudentController, StudentKeyController],
   providers: [StudentService],
   exports: [StudentService],
 })

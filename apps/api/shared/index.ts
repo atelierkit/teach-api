@@ -30,6 +30,9 @@ export * from './role/role.entity.js';
 // 导出学生 API Key（Key 即身份，供 ApiKeyGuard 与后台签发使用）
 export * from './api-key/api-key.entity.js';
 export * from './api-key/api-key.constant.js';
+export * from './api-key/api-key.util.js';
+export * from './api-key/api-key.dto.js';
+export * from './api-key/api-key.decorator.js';
 // 导出角色常量（内置角色 ID，供 @Allow 与权限判定使用）
 export * from './role/role.constant.js';
 export * from './user/user.entity.js';
@@ -50,11 +53,13 @@ export * from './user/user.service.js';
 export * from './user/avatar.service.js';
 export * from './token/token.service.js';
 export * from './setup/setup.service.js';
+export * from './api-key/api-key.service.js';
 // 导出管道
 export * from './operate/operate.pipe.js';
 // 导出路由守卫
 export * from './token/token.guard.js';
 export * from './setup/setup.guard.js';
+export * from './api-key/api-key.guard.js';
 // 导出拦截器
 export * from './req/req.interceptor.js';
 // 导出过滤器

@@ -3,6 +3,8 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 // 内部依赖
 import { ApiKeyEntity } from './api-key/api-key.entity.js';
+import { ApiKeyGuard } from './api-key/api-key.guard.js';
+import { ApiKeyService } from './api-key/api-key.service.js';
 import { EmailService } from './email/email.service.js';
 import { DbMonitorService } from './monitor/monitor.service.js';
 import { OperateEntity } from './operate/operate.entity.js';
@@ -53,6 +55,8 @@ import { UserService } from './user/user.service.js';
     SetupService,
     AvatarService,
     DbMonitorService,
+    ApiKeyService,
+    ApiKeyGuard,
   ],
   controllers: [
     PassportController,
@@ -72,6 +76,8 @@ import { UserService } from './user/user.service.js';
     UserService,
     TokenService,
     SetupService,
+    ApiKeyService,
+    ApiKeyGuard,
   ],
 })
 export class SharedModule {}

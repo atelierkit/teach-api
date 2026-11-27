@@ -176,3 +176,29 @@ describe('学生服务的数据隔离', () => {
     expect(row).toMatchObject({ studentId: 99, userId: 2, status: 'active' });
   });
 });
+
+describe('按 ID 直取学生（Key 通道专用）', () => {
+  it('不判权限、不查账号角色，直接按 id 查库', async () => {
+    const { service, studentRepository, userSrv } = serviceOf({
+      // 注：故意给一个没有任何权限的角色 —— showById 不该看它
+      roles: [],
+      students: [studentOf({ id: 3, name: '戚泽然' })],
+    });
+
+    const view = await service.showById(3);
+
+    expect(view).toMatchObject({ id: 3, name: '戚泽然' });
+    expect(userSrv.show).not.toHaveBeenCalled();
+    /** 查询条件 */
+    const arg = studentRepository.findOne.mock.calls[0][0] as {
+      where: { id: number };
+    };
+    expect(arg.where).toEqual({ id: 3 });
+  });
+
+  it('学生不存在时返回 null（由调用方决定 404 还是空值）', async () => {
+    const { service } = serviceOf({ students: [] });
+
+    await expect(service.showById(404)).resolves.toBeNull();
+  });
+});

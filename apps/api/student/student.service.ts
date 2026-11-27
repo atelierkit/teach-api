@@ -172,6 +172,21 @@ export class StudentService {
   }
 
   /**
+   * 按 ID 直接取学生（**不判权限**）
+   *
+   * ⚠️ 仅供 **API Key 通道** 使用：Key 已经等价于该学生的身份，
+   * 再走一次 `scopeOf()` 判断属于自我循环（Key 通道里根本没有 `userId`）。
+   * 浏览器通道一律走 `show(userId, id)`。
+   *
+   * @param id 学生ID
+   * @returns 学生视图，不存在时 null（由调用方决定 404 还是空值）
+   */
+  async showById(id: number): Promise<StudentView | null> {
+    const entity = await this.studentRepository.findOne({ where: { id } });
+    return entity ? toView(entity) : null;
+  }
+
+  /**
    * 创建学生档案
    *
    * 注：只有管理员与家长可以建档；学生不能给自己或他人建档（见 `canAdministerStudents`）。

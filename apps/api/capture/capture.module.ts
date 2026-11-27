@@ -3,15 +3,22 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 // 内部依赖
 import { SharedModule } from '@shared';
+import { StudentModule } from '../student/student.module.js';
 import { CaptureImageEntity } from './capture-image.entity.js';
+import { CaptureController } from './capture.controller.js';
 
 /**
- * 采集模块（M2 第一步：先建表）
+ * 采集模块
  *
- * 现在只注册实体，`POST /capture` 与 `/capture/ping` 在下一步补上。
- * 注：`SharedModule` 需要在这里导入 —— 后续的 `ApiKeyGuard` 与 `StudentService` 都来自它。
+ * 注：`StudentModule` 用于 `/capture/ping` 取学生姓名；
+ * `ApiKeyGuard` 与其依赖来自 `SharedModule`。
  */
 @Module({
-  imports: [SharedModule, TypeOrmModule.forFeature([CaptureImageEntity])],
+  imports: [
+    SharedModule,
+    StudentModule,
+    TypeOrmModule.forFeature([CaptureImageEntity]),
+  ],
+  controllers: [CaptureController],
 })
 export class CaptureModule {}
