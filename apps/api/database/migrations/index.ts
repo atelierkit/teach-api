@@ -1,6 +1,7 @@
 // 内部依赖
 import { InitSchema1795815854626 } from './1795815854626-init-schema.js';
 import { AddKnowledgePoints1795826240496 } from './1795826240496-AddKnowledgePoints.js';
+import { AddReviewSchedule1795832458981 } from './1795832458981-AddReviewSchedule.js';
 
 /**
  * 迁移登记表
@@ -12,4 +13,5 @@ import { AddKnowledgePoints1795826240496 } from './1795826240496-AddKnowledgePoi
 export const MIGRATIONS: Function[] = [
   InitSchema1795815854626,
   AddKnowledgePoints1795826240496,
+  AddReviewSchedule1795832458981,
 ];

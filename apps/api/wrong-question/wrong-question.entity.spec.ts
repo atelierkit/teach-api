@@ -50,9 +50,32 @@ describe('WrongQuestionEntity', () => {
     expect(question.lastReviewAt).toBe(1700000000000);
   });
 
+  it('next_review_at 与 last_review_at 一样需要从字符串转成数字', () => {
+    const question = new WrongQuestionEntity();
+    question.nextReviewAt = '1800000000000' as unknown as number;
+    question.loadNumbers();
+    expect(question.nextReviewAt).toBe(1800000000000);
+  });
+
   it('从未复习时保持 0', () => {
     const question = new WrongQuestionEntity();
     question.loadNumbers();
     expect(question.lastReviewAt).toBe(0);
+    expect(question.nextReviewAt).toBe(0);
+  });
+
+  it('复习调度字段的默认值：待复习、零间隔、默认难度系数', () => {
+    expect(columnOf('nextReviewAt')?.default).toBe(0);
+    expect(columnOf('intervalDays')?.default).toBe(0);
+    expect(columnOf('easeFactor')?.default).toBe(2.5);
+    expect(columnOf('lapses')?.default).toBe(0);
+  });
+
+  it('(student_id, status, next_review_at) 复合索引服务复习取队列', () => {
+    const index = storage.indices.find(
+      (item) => item.name === 'idx_teach_wrong_questions_due',
+    );
+
+    expect(index?.columns).toEqual(['studentId', 'status', 'nextReviewAt']);
   });
 });

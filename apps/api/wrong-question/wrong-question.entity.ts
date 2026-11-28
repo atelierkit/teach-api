@@ -38,6 +38,13 @@ export interface QuestionOption {
  */
 @Entity('teach_wrong_questions')
 @Index('uniq_teach_wrong_questions_seq', ['imageId', 'seq'], { unique: true })
+// 注：复习取队列的主查询条件就是这三列（按学生 + 状态筛，再按到期时间排序），
+// 单列索引在这里帮不上忙 —— PostgreSQL 会先按 student 圈范围，剩余部分仍要全扫
+@Index('idx_teach_wrong_questions_due', [
+  'studentId',
+  'status',
+  'nextReviewAt',
+])
 export class WrongQuestionEntity {
   /** 题目ID */
   @PrimaryGeneratedColumn({ type: 'int', name: 'id', comment: '题目ID' })
@@ -213,6 +220,49 @@ export class WrongQuestionEntity {
   })
   lastReviewAt!: number;
 
+  /**
+   * 下次复习时间（毫秒）
+   *
+   * 注 1：`0` 表示**待复习**（未排期）。历史数据（M4 之前确认的题）与手动解锁都落在 0，
+   * 复习队列把 0 当作「立即到期」，否则老题会因为缺省值永远排在队尾。
+   * 注 2：新确认的题**不是** 0，而是「次日 0 点」——产品决策为「确认后次日到期」，
+   * 避免刚录完就让孩子重做（见 M4 方案）。
+   */
+  @Column({
+    type: 'bigint',
+    name: 'next_review_at',
+    default: 0,
+    comment: '下次复习时间',
+  })
+  nextReviewAt!: number;
+
+  /** 当前复习间隔（天），注：0 表示还没复习过 */
+  @Column({
+    type: 'int',
+    name: 'interval_days',
+    default: 0,
+    comment: '复习间隔(天)',
+  })
+  intervalDays!: number;
+
+  /**
+   * 难度系数（SM-2 的 ease factor）
+   *
+   * 注：初值 2.5，夹在 1.3–2.8 —— 低于 1.3 间隔几乎不增长（题永远出不去），
+   * 高于 2.8 一次「记住了」就能把间隔推到几个月（对错题不现实）
+   */
+  @Column({
+    type: 'real',
+    name: 'ease_factor',
+    default: 2.5,
+    comment: '难度系数',
+  })
+  easeFactor!: number;
+
+  /** 遗忘次数（评为「忘记了」的次数） */
+  @Column({ type: 'int', name: 'lapses', default: 0, comment: '遗忘次数' })
+  lapses!: number;
+
   /** 创建信息 */
   @Column(() => CreateEntity)
   create!: CreateEntity;
@@ -225,5 +275,6 @@ export class WrongQuestionEntity {
   @AfterLoad()
   loadNumbers() {
     this.lastReviewAt = this.lastReviewAt ? Number(this.lastReviewAt) : 0;
+    this.nextReviewAt = this.nextReviewAt ? Number(this.nextReviewAt) : 0;
   }
 }
