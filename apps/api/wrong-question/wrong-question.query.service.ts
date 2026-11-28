@@ -69,14 +69,28 @@ export interface WrongQuestionView {
   reviewCount: number;
   /** 最近复习时间（毫秒），0 表示从未复习 */
   lastReviewAt: number;
+  /** 下次复习时间（毫秒），0 表示待复习 */
+  nextReviewAt: number;
+  /** 当前复习间隔（天） */
+  intervalDays: number;
   /** 创建时间（毫秒） */
   createdAt: number;
   /** 更新时间（毫秒） */
   updatedAt: number;
 }
 
-/** 实体转视图 */
-function toView(entity: WrongQuestionEntity): WrongQuestionView {
+/**
+ * 实体转视图
+ *
+ * 注：导出给复习模块复用 —— 复习卡片与错题详情必须同形，
+ * 两边各写一份映射迟早会出现"详情有、卡片没有"的字段漂移。
+ *
+ * @param entity 错题实体
+ * @returns 对外的错题视图
+ */
+export function toWrongQuestionView(
+  entity: WrongQuestionEntity,
+): WrongQuestionView {
   return {
     id: entity.id,
     studentId: entity.studentId,
@@ -100,6 +114,8 @@ function toView(entity: WrongQuestionEntity): WrongQuestionView {
     masterySource: entity.masterySource,
     reviewCount: entity.reviewCount,
     lastReviewAt: entity.lastReviewAt,
+    nextReviewAt: entity.nextReviewAt,
+    intervalDays: entity.intervalDays,
     createdAt: entity.create?.at ?? 0,
     updatedAt: entity.update?.at ?? 0,
   };
@@ -191,7 +207,7 @@ export class WrongQuestionQueryService {
       skip: (pi - 1) * ps,
       take: ps,
     });
-    return { total, data: rows.map(toView) };
+    return { total, data: rows.map(toWrongQuestionView) };
   }
 
   /**
@@ -211,6 +227,6 @@ export class WrongQuestionQueryService {
       // 注：不存在与越权共用一条文案，避免"换个 ID 试探就能确认某道题存在"
       throw new NotFoundException('错题不存在');
     }
-    return toView(entity);
+    return toWrongQuestionView(entity);
   }
 }

@@ -43,6 +43,10 @@ function rowOf(
     masterySource: '',
     reviewCount: 0,
     lastReviewAt: 0,
+    nextReviewAt: 0,
+    intervalDays: 0,
+    easeFactor: 2.5,
+    lapses: 0,
     create: { userId: 1, at: 1_700_000_000_000 },
     update: {
       userId: 1,
