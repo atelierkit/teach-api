@@ -5,7 +5,11 @@ import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
 // 内部依赖
 import { validationFieldsOf } from '../shared/common/validation.exception.js';
-import { QuestionBatchDto } from './wrong-question.dto.js';
+import {
+  QuestionBatchDto,
+  WrongQuestionDiscardDto,
+  WrongQuestionUpdateDto,
+} from './wrong-question.dto.js';
 import { QUESTION_BATCH_MAX } from './wrong-question.constant.js';
 
 /**
@@ -25,8 +29,16 @@ async function fieldsOf(body: unknown) {
  * @param partial 覆盖字段
  * @returns 请求体里的一道题
  */
-function itemOf(partial: Record<string, unknown> = {}): Record<string, unknown> {
-  return { seq: 1, type: 'fill', stem: '解方程 x²=1', complete: true, ...partial };
+function itemOf(
+  partial: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    seq: 1,
+    type: 'fill',
+    stem: '解方程 x²=1',
+    complete: true,
+    ...partial,
+  };
 }
 
 describe('QuestionBatchDto', () => {
@@ -171,5 +183,119 @@ describe('QuestionBatchDto', () => {
 
     // 注：学生身份只来自 API Key，请求体里没有这个参数可传
     expect(dto.items[0]).not.toHaveProperty('studentId');
+  });
+});
+
+/**
+ * 校验一份修正提交
+ *
+ * @param body 原始请求体
+ * @returns 逐字段原因
+ */
+async function updateFieldsOf(body: unknown) {
+  const dto = plainToInstance(WrongQuestionUpdateDto, body);
+  return validationFieldsOf(await validate(dto, { whitelist: true }));
+}
+
+describe('WrongQuestionUpdateDto', () => {
+  it('空载荷通过（全部字段可选，PATCH 语义）', async () => {
+    expect(await updateFieldsOf({})).toEqual([]);
+  });
+
+  it('内容字段合法时通过', async () => {
+    expect(
+      await updateFieldsOf({
+        type: 'choice',
+        stem: '修正后的题干',
+        options: [{ key: 'A', text: '1/2' }],
+        answer: 'A',
+        verdict: 'wrong',
+        nodeIds: ['kp-1'],
+        causeTags: ['calc'],
+        difficulty: 4,
+        confidence: 0.7,
+      }),
+    ).toEqual([]);
+  });
+
+  it('题干全空白被拦下（与切题入库同一规则）', async () => {
+    expect(
+      (await updateFieldsOf({ stem: '   ' })).map((item) => item.field),
+    ).toEqual(['stem']);
+  });
+
+  it('难度越界报错', async () => {
+    expect(
+      (await updateFieldsOf({ difficulty: 6 })).map((item) => item.field),
+    ).toEqual(['difficulty']);
+  });
+
+  it('选项的嵌套错误能定位到下标', async () => {
+    expect(
+      (await updateFieldsOf({ options: [{ key: '', text: 'x' }] })).map(
+        (item) => item.field,
+      ),
+    ).toEqual(['options.0.key']);
+  });
+
+  it('归属与状态字段不在可改范围（传了也被剥掉）', async () => {
+    const dto = plainToInstance(WrongQuestionUpdateDto, {
+      stem: '新题干',
+      studentId: 2,
+      imageId: 9,
+      seq: 5,
+      status: 'confirmed',
+      complete: false,
+    });
+    await validate(dto, { whitelist: true });
+
+    // 注：改归属等于换一道题；状态有专门的动作（confirm / discard）；
+    // complete=false 的题压根不入库，所以也不开放
+    for (const key of ['studentId', 'imageId', 'seq', 'status', 'complete']) {
+      expect(dto).not.toHaveProperty(key);
+    }
+  });
+});
+
+describe('WrongQuestionDiscardDto', () => {
+  it('原因必填（丢弃是决定，必须留得下理由）', async () => {
+    const dto = plainToInstance(WrongQuestionDiscardDto, {});
+    const fields = validationFieldsOf(await validate(dto, { whitelist: true }));
+
+    // 注：一个字段可能违反多条规则（必填 + 格式），逐条上报时 field 会重复，故按集合断言
+    expect(new Set(fields.map((item) => item.field))).toEqual(
+      new Set(['reason']),
+    );
+  });
+
+  it('纯空白的原因等于没填', async () => {
+    const dto = plainToInstance(WrongQuestionDiscardDto, { reason: '   ' });
+    const fields = validationFieldsOf(await validate(dto, { whitelist: true }));
+
+    // 注：一个字段可能违反多条规则（必填 + 格式），逐条上报时 field 会重复，故按集合断言
+    expect(new Set(fields.map((item) => item.field))).toEqual(
+      new Set(['reason']),
+    );
+  });
+
+  it('超过 200 字报错', async () => {
+    const dto = plainToInstance(WrongQuestionDiscardDto, {
+      reason: '字'.repeat(201),
+    });
+    const fields = validationFieldsOf(await validate(dto, { whitelist: true }));
+
+    // 注：一个字段可能违反多条规则（必填 + 格式），逐条上报时 field 会重复，故按集合断言
+    expect(new Set(fields.map((item) => item.field))).toEqual(
+      new Set(['reason']),
+    );
+  });
+
+  it('正常原因通过', async () => {
+    const dto = plainToInstance(WrongQuestionDiscardDto, {
+      reason: '  这一页重复上传了  ',
+    });
+
+    expect(await validate(dto, { whitelist: true })).toEqual([]);
+    expect(dto.reason).toBe('这一页重复上传了');
   });
 });
