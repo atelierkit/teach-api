@@ -12,6 +12,7 @@ import {
 } from '../shared/setting/setting.entity.js';
 import { UserEntity, UserLogEntity } from '../shared/user/user.entity.js';
 import { CaptureImageEntity } from '../capture/capture-image.entity.js';
+import { KnowledgePointEntity } from '../knowledge/knowledge-point.entity.js';
 import { StudentEntity } from '../student/student.entity.js';
 import { StudentRelationEntity } from '../student/student-relation.entity.js';
 import { WrongQuestionEntity } from '../wrong-question/wrong-question.entity.js';
@@ -30,6 +31,7 @@ import { WrongQuestionEntity } from '../wrong-question/wrong-question.entity.js'
 export const ENTITIES = [
   ApiKeyEntity,
   CaptureImageEntity,
+  KnowledgePointEntity,
   OperateEntity,
   ReqEntity,
   RoleEntity,

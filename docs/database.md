@@ -150,6 +150,19 @@ DEL token:*             -- 旧令牌指向已不存在的用户，属死数据
 | `/passport/setup` 重建管理员 | `201`，admin 落库、`teach_settings` 写入 `init` 标记 |
 | 登录 / 登出 | `POST /passport/login` 200，`DELETE /user/logout` 200，令牌已回收 |
 
+### 7.2 第一次真实增量迁移（2026-11-28，知识点表）
+
+`teach_knowledge_points` 是迁移机制上线后的第一条增量，完整走了一遍 §6 的流程：
+
+| 步骤 | 结果 |
+| --- | --- |
+| 改实体 + 登记进 `ENTITIES` | `entities.spec.ts` 同步通过（少登记会红） |
+| `yarn migration:generate …/AddKnowledgePoints` | 生成 `CREATE TABLE` + 2 个索引 + 列注释 |
+| 人工审阅并规范化 | 单引号、去双空格、补注释；`down` 只留 `DROP TABLE`（生成的 `down` 带 `"public".` 前缀，与 schema 无关的要求冲突） |
+| 登记进 `migrations/index.ts` | `migration:show` 显示 `[ ] AddKnowledgePoints…` |
+| `yarn migration:run` | 在**有数据的开发库**上增量执行成功，台账新增一行 |
+| 再跑一次 `migration:generate` | `No changes in database schema were found` —— 实体与库已无差异 |
+
 两个实现细节值得记下来：
 
 - **`down` 只删表**：typeorm 1.1.2 生成的 down 把部分 `DROP INDEX` 排在 `DROP TABLE` 之后，
