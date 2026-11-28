@@ -185,13 +185,15 @@ export class WrongQuestionStateService {
   /**
    * 丢弃（不删行，保留可追溯）
    *
+   * 注：`draft` / `confirmed` / `reviewing` 都可丢弃 —— 已掌握的不行（先撤销掌握）。
+   *
    * @param userId 当前用户ID
    * @param id 题目ID
    * @param values 丢弃原因
    * @param reqId 请求ID
    * @returns 变更后的错题视图
    * @throws NotFoundException 题目不存在或不在可见范围内时抛出
-   * @throws ConflictException 题目已在复习中/已掌握或并发冲突时抛出
+   * @throws ConflictException 题目已掌握或并发冲突时抛出
    */
   async discard(
     userId: number,

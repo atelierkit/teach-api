@@ -31,12 +31,15 @@ describe('状态迁移：确认', () => {
 });
 
 describe('状态迁移：丢弃', () => {
-  it.each<QuestionStatus>(['draft', 'confirmed'])('%s 可以丢弃', (status) => {
-    expect(planTransition(status, 'discard')).toEqual({
-      next: 'discarded',
-      conflict: null,
-    });
-  });
+  it.each<QuestionStatus>(['draft', 'confirmed', 'reviewing'])(
+    '%s 可以丢弃',
+    (status) => {
+      expect(planTransition(status, 'discard')).toEqual({
+        next: 'discarded',
+        conflict: null,
+      });
+    },
+  );
 
   it('已丢弃的题重复丢弃幂等', () => {
     expect(planTransition('discarded', 'discard')).toEqual({
@@ -45,15 +48,12 @@ describe('状态迁移：丢弃', () => {
     });
   });
 
-  it.each<QuestionStatus>(['reviewing', 'mastered'])(
-    '%s 不能丢弃 —— 设计里没有从复习节奏指出去的箭头',
-    (status) => {
-      const plan = planTransition(status, 'discard');
+  it('已掌握不能丢弃 —— 它是人工确认过的结论，要停复习先撤销掌握', () => {
+    const plan = planTransition('mastered', 'discard');
 
-      expect(plan.next).toBeNull();
-      expect(plan.conflict).toBe('题目已在复习中或已掌握，不能丢弃');
-    },
-  );
+    expect(plan.next).toBeNull();
+    expect(plan.conflict).toBe('题目已掌握，如需丢弃请先撤销掌握');
+  });
 });
 
 describe('并发守卫的来源状态', () => {
@@ -61,7 +61,11 @@ describe('并发守卫的来源状态', () => {
     expect(sourceStatusesOf('confirm')).toEqual(['draft']);
   });
 
-  it('丢弃允许从草稿与已确认写', () => {
-    expect(sourceStatusesOf('discard')).toEqual(['draft', 'confirmed']);
+  it('丢弃允许从草稿、已确认与复习中写', () => {
+    expect(sourceStatusesOf('discard')).toEqual([
+      'draft',
+      'confirmed',
+      'reviewing',
+    ]);
   });
 });

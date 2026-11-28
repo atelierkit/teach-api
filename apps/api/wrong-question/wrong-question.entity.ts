@@ -193,7 +193,7 @@ export class WrongQuestionEntity {
   @Column({ type: 'int', name: 'mastery', default: 0, comment: '掌握度' })
   mastery!: number;
 
-  /** 掌握度来源（student / parent / auto） */
+  /** 掌握度来源（student / parent / admin / auto） */
   @Column({
     type: 'text',
     name: 'mastery_source',

@@ -232,7 +232,7 @@ describe('丢弃', () => {
     );
     const { criteria, value } = updateArgsOf(questionRepository.update);
     const status = criteria.status as FindOperator<string[]>;
-    expect(status.value).toEqual(['draft', 'confirmed']);
+    expect(status.value).toEqual(['draft', 'confirmed', 'reviewing']);
     expect(value.status).toBe('discarded');
     expect(value.update).toMatchObject({ operate: 'discard', operateId: 77 });
   });
@@ -258,12 +258,26 @@ describe('丢弃', () => {
     expect(operateSrv.create).not.toHaveBeenCalled();
   });
 
-  it('复习中的题不能丢弃 → 409', async () => {
-    const { service } = serviceOf({ row: rowOf({ status: 'reviewing' }) });
+  it('复习中的题可以丢弃 —— 否则误录的题永远清不掉', async () => {
+    const { service, questionRepository } = serviceOf({
+      row: rowOf({ status: 'reviewing' }),
+    });
+
+    await service.discard(7, 21, { reason: '录错了' }, 88);
+
+    const [, value] = questionRepository.update.mock.calls[0] as [
+      unknown,
+      { status: string },
+    ];
+    expect(value.status).toBe('discarded');
+  });
+
+  it('已掌握的题不能丢弃 → 409', async () => {
+    const { service } = serviceOf({ row: rowOf({ status: 'mastered' }) });
 
     await expect(
       service.discard(7, 21, { reason: '不要了' }, 88),
-    ).rejects.toThrow('题目已在复习中或已掌握，不能丢弃');
+    ).rejects.toThrow('题目已掌握，如需丢弃请先撤销掌握');
   });
 
   it('并发冲突（affected=0）→ 409', async () => {

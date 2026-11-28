@@ -3,6 +3,7 @@ import {
   QUESTION_CONFIRMED,
   QUESTION_DISCARDED,
   QUESTION_DRAFT,
+  QUESTION_REVIEWING,
   type QuestionStatus,
 } from './wrong-question.constant.js';
 
@@ -35,7 +36,7 @@ export interface TransitionPlan {
 export function sourceStatusesOf(action: QuestionAction): QuestionStatus[] {
   return action === 'confirm'
     ? [QUESTION_DRAFT]
-    : [QUESTION_DRAFT, QUESTION_CONFIRMED];
+    : [QUESTION_DRAFT, QUESTION_CONFIRMED, QUESTION_REVIEWING];
 }
 
 /**
@@ -50,8 +51,10 @@ export function sourceStatusesOf(action: QuestionAction): QuestionStatus[] {
  * 三条判定：
  * 1. `confirm` 只能从 `draft` 发起；已是 `confirmed` / `reviewing` / `mastered`
  *    的题视为"已确认过"，幂等返回（`next = null`）；
- * 2. `discard` 只能从 `draft` / `confirmed` 发起 —— 设计里没有从 `reviewing` /
- *    `mastered` 指出去的箭头，已进入复习节奏的题不该被一次误点抹掉；
+ * 2. `discard` 可以从 `draft` / `confirmed` / **`reviewing`** 发起。
+ *    设计原文只有 `draft` / `confirmed`，但那样会留下一个死结：题只要复习过一次就永远无法移除，
+ *    误录的题只能靠“标记掌握”来消音，反而污染掌握度统计。
+ *    `mastered` 仍不允许丢弃 —— 它是人工确认过的结论，要停复习先撤销掌握；
  * 3. 已 `discarded` 的题对两个动作都幂等。
  *
  * @param status 当前状态
@@ -75,8 +78,12 @@ export function planTransition(
   if (status === QUESTION_DISCARDED) {
     return { next: null, conflict: null };
   }
-  if (status === QUESTION_DRAFT || status === QUESTION_CONFIRMED) {
+  if (
+    status === QUESTION_DRAFT ||
+    status === QUESTION_CONFIRMED ||
+    status === QUESTION_REVIEWING
+  ) {
     return { next: QUESTION_DISCARDED, conflict: null };
   }
-  return { next: null, conflict: '题目已在复习中或已掌握，不能丢弃' };
+  return { next: null, conflict: '题目已掌握，如需丢弃请先撤销掌握' };
 }

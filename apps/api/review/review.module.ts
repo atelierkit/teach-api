@@ -6,6 +6,7 @@ import { SharedModule } from '@shared';
 import { StudentModule } from '../student/student.module.js';
 import { WrongQuestionEntity } from '../wrong-question/wrong-question.entity.js';
 import { ReviewController } from './review.controller.js';
+import { ReviewResultService } from './review.result.service.js';
 import { ReviewService } from './review.service.js';
 
 /**
@@ -23,6 +24,6 @@ import { ReviewService } from './review.service.js';
     TypeOrmModule.forFeature([WrongQuestionEntity]),
   ],
   controllers: [ReviewController],
-  providers: [ReviewService],
+  providers: [ReviewService, ReviewResultService],
 })
 export class ReviewModule {}

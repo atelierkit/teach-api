@@ -104,12 +104,15 @@ export type CauseTag = (typeof CAUSE_TAGS)[number];
 export const MASTERY_SOURCE_STUDENT = 'student';
 /** 掌握度来源：家长评定 */
 export const MASTERY_SOURCE_PARENT = 'parent';
+/** 掌握度来源：管理员代标记 */
+export const MASTERY_SOURCE_ADMIN = 'admin';
 /** 掌握度来源：按复习结果自动推算 */
 export const MASTERY_SOURCE_AUTO = 'auto';
 /** 掌握度来源取值 */
 export const MASTERY_SOURCES = [
   MASTERY_SOURCE_STUDENT,
   MASTERY_SOURCE_PARENT,
+  MASTERY_SOURCE_ADMIN,
   MASTERY_SOURCE_AUTO,
 ] as const;
 /** 掌握度来源 */
