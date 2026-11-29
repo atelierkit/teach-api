@@ -18,6 +18,7 @@ import { CaptureModule } from './capture/capture.module.js';
 import { buildDataSourceOptions } from './database/data-source.options.js';
 import { KnowledgeModule } from './knowledge/knowledge.module.js';
 import { ReviewModule } from './review/review.module.js';
+import { StatsModule } from './stats/stats.module.js';
 import { StudentModule } from './student/student.module.js';
 import { WrongQuestionModule } from './wrong-question/wrong-question.module.js';
 import { VALIDATION_PIPE_OPTIONS } from './validation.options.js';
@@ -46,6 +47,7 @@ import { VALIDATION_PIPE_OPTIONS } from './validation.options.js';
     WrongQuestionModule,
     KnowledgeModule,
     ReviewModule,
+    StatsModule,
   ],
   providers: [
     // 注：全局守卫按注册顺序执行，初始化守卫必须排在令牌守卫之前
