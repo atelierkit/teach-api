@@ -1,12 +1,13 @@
 // 外部依赖
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, ILike, In, Not, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, In, Not, Raw, Repository } from 'typeorm';
 // 内部依赖
 import { canAccessStudent } from '../student/student.scope.js';
 import { StudentService } from '../student/student.service.js';
 import {
   QUESTION_DISCARDED,
+  QUESTION_DRAFT,
   type CauseTag,
   type QuestionStatus,
   type QuestionType,
@@ -180,6 +181,11 @@ export class WrongQuestionQueryService {
 
     if (query.status) {
       where.status = query.status;
+    } else if (query.draft === false) {
+      // 注：学生端只该看到“确认过”的题 —— 草稿是 agent 识别后还没人核对的内容
+      where.status = Not(In([QUESTION_DRAFT, QUESTION_DISCARDED]));
+    } else if (query.draft === true) {
+      where.status = QUESTION_DRAFT;
     } else {
       // 注：默认不把丢弃的题混进清单 —— 丢弃是"看过了、不要了"，仍可按需显式查回
       where.status = Not(QUESTION_DISCARDED);
@@ -191,6 +197,12 @@ export class WrongQuestionQueryService {
     const keyword = (query.keyword ?? '').trim();
     if (keyword) {
       where.stem = ILike(`%${keyword}%`);
+    }
+    /** 知识点过滤，注：`node_ids` 是 text[]，用 `= ANY` 而不是 LIKE（避免 kp-1 命中 kp-10） */
+    if (query.nodeId) {
+      where.nodeIds = Raw((alias) => `:nodeId = ANY(${alias})`, {
+        nodeId: query.nodeId,
+      });
     }
 
     /** 页参数 */

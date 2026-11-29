@@ -71,4 +71,23 @@ describe('WrongQuestionQueryDto', () => {
 
     expect(fields.map((item) => item.field)).toEqual(['keyword']);
   });
+
+  it('草稿开关接受字符串 true/false', async () => {
+    const dto = plainToInstance(WrongQuestionQueryDto, { draft: 'false' });
+
+    expect(dto.draft).toBe(false);
+    expect(await fieldsOf({ draft: 'false' })).toEqual([]);
+  });
+
+  it('草稿开关取值不合法时报错', async () => {
+    const fields = await fieldsOf({ draft: 'maybe' });
+
+    expect(fields.map((item) => item.field)).toEqual(['draft']);
+  });
+
+  it('知识点编码过长报错', async () => {
+    const fields = await fieldsOf({ nodeId: 'a'.repeat(65) });
+
+    expect(fields.map((item) => item.field)).toEqual(['nodeId']);
+  });
 });

@@ -1,6 +1,7 @@
 // 外部依赖
-import { Type } from 'class-transformer';
+import { Transform, Type, type TransformFnParams } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -15,6 +16,25 @@ import {
   type QuestionStatus,
   type Verdict,
 } from './wrong-question.constant.js';
+
+/**
+ * 宽松布尔转换
+ *
+ * 注：query 里是字符串，`@IsBoolean` 只认布尔；只转换明确的 `"true"` / `"false"`，
+ * 其余原样交给校验器报错（不启用隐式转换的原因见 `validation.options.ts`）。
+ *
+ * @param params 转换参数
+ * @returns 布尔值或原始值
+ */
+function toBoolean({ value }: TransformFnParams): unknown {
+  if (value === 'true') {
+    return true;
+  }
+  if (value === 'false') {
+    return false;
+  }
+  return value;
+}
 
 /**
  * 错题列表查询DTO
@@ -53,6 +73,27 @@ export class WrongQuestionQueryDto {
   @IsIn(QUESTION_STATUSES, { message: '题目状态取值不正确' })
   @IsOptional()
   status?: QuestionStatus;
+
+  /**
+   * 知识点编码
+   *
+   * 注：按 `node_ids @> ARRAY[nodeId]` 过滤，一道题多个知识点时命中任意一个即可
+   */
+  @IsString({ message: '知识点必须是文本' })
+  @MaxLength(64, { message: '知识编码不能超过 64 个字符' })
+  @IsOptional()
+  nodeId?: string;
+
+  /**
+   * 草稿开关
+   *
+   * 注：不传时沿用默认（排除丢弃、保留草稿，管理端需要看草稿）；
+   * 学生端传 `draft=false` 只看到确认过的题 —— 草稿是 agent 识别后还没人核对的内容。
+   */
+  @IsBoolean({ message: '草稿标记必须是真/假' })
+  @IsOptional()
+  @Transform(toBoolean)
+  draft?: boolean;
 
   /** 判定（对 / 错 / 未知） */
   @IsIn(VERDICTS, { message: '判定取值不正确' })

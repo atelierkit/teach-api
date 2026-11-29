@@ -130,6 +130,36 @@ describe('错题列表', () => {
     expect(arg.order).toEqual({ id: 'DESC' });
   });
 
+  it('draft=false 时排除草稿与丢弃（学生端只看到确认过的题）', async () => {
+    const { service, questionRepository } = serviceOf({ rows: [rowOf()] });
+
+    await service.list(9, { draft: false });
+
+    const status = argOf(questionRepository.findAndCount).where
+      .status as FindOperator<string[]>;
+    expect(status.type).toBe('not');
+    // 注：TypeORM 会把 `Not(In([...]))` 拍平成 `not` + 数组（对应 SQL 的 NOT IN）
+    expect(status.value).toEqual(['draft', 'discarded']);
+  });
+
+  it('draft=true 时只看草稿', async () => {
+    const { service, questionRepository } = serviceOf({ rows: [rowOf()] });
+
+    await service.list(9, { draft: true });
+
+    expect(argOf(questionRepository.findAndCount).where.status).toBe('draft');
+  });
+
+  it('nodeId 转成数组包含条件（text[] 用 = ANY，不做模糊匹配）', async () => {
+    const { service, questionRepository } = serviceOf({ rows: [rowOf()] });
+
+    await service.list(1, { nodeId: 'math-g8-linear' });
+
+    const nodeIds = argOf(questionRepository.findAndCount).where
+      .nodeIds as FindOperator<string>;
+    expect(nodeIds.type).toBe('raw');
+  });
+
   it('家长按关联范围过滤：studentId 变成 IN 列表', async () => {
     const { service, questionRepository } = serviceOf({
       scope: { all: false, studentIds: [1, 2] },
