@@ -22,7 +22,9 @@ import {
   ReviewResultDto,
   ReviewUnmasterDto,
 } from './review.dto.js';
-import type {
+// 注：必须是值导入 —— `import type` 会被编译期擦除，`design:paramtypes` 退化成 `Object`，
+// 全局 ValidationPipe 就不再校验/转换这个参数，`?studentId=` / `?limit=` 会被整段丢弃
+import {
   ReviewQueueQueryDto,
   ReviewSummaryQueryDto,
 } from './review.query.dto.js';
