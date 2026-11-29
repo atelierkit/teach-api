@@ -31,11 +31,13 @@ describe('StudentEntity', () => {
     expect(column?.options.default).toBeNull();
   });
 
-  it('account_user_id 有独立索引（登录后按账号查自己的学生档案）', () => {
+  it('account_user_id 是部分唯一索引（一个账号只能绑一份档案，空值不受限）', () => {
     const index = storage.indices.find(
-      (item) => item.name === 'idx_teach_students_account_user',
+      (item) => item.name === 'uniq_teach_students_account_user',
     );
     expect(index?.columns).toEqual(['accountUserId']);
+    expect(index?.unique).toBe(true);
+    expect(index?.where).toBe('"account_user_id" IS NOT NULL');
   });
 
   it('created_by_user_id 只作溯源，默认 0（不代表归属）', () => {

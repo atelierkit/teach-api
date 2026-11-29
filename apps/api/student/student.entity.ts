@@ -26,7 +26,6 @@ export abstract class StudentBaseEntity {
     default: null,
     comment: '学生本人的登录账号ID',
   })
-  @Index('idx_teach_students_account_user')
   accountUserId!: number | null;
 
   /** 创建者用户ID，注：仅作溯源（谁建的档案），**不代表归属** —— 归属看关联表 */
@@ -45,6 +44,13 @@ export abstract class StudentBaseEntity {
 
 /** 学生档案表 */
 @Entity('teach_students')
+// 注：部分唯一索引而不是普通索引 —— 一个登录账号只能对应一份学生档案，
+// 否则同一账号的 scopeOf() 会命中两行（取哪一行取决于查询顺序），
+// 学生端“我是谁”就变得不确定。空值（家长代管、不能登录）不受唯一约束。
+@Index('uniq_teach_students_account_user', ['accountUserId'], {
+  unique: true,
+  where: '"account_user_id" IS NOT NULL',
+})
 export class StudentEntity extends StudentBaseEntity {
   /** 学生ID */
   @PrimaryGeneratedColumn({ type: 'int', name: 'id', comment: '学生ID' })

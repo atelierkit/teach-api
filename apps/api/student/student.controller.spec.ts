@@ -23,6 +23,8 @@ function controllerOf() {
     relationsOf: vi.fn(async (_userId: number, _id: number) => []),
     bind: vi.fn(async () => ({ id: 1, userId: 2 })),
     unbind: vi.fn(async () => ({ ok: true as const })),
+    bindAccount: vi.fn(async () => ({ id: 7, accountUserId: 5 })),
+    unbindAccount: vi.fn(async () => ({ id: 7, accountUserId: null })),
   };
   return {
     controller: new StudentController(studentSrv as unknown as StudentService),
@@ -76,6 +78,16 @@ describe('StudentController 的参数传递', () => {
     expect(studentSrv.bind).toHaveBeenCalledWith(1, 7, { userId: 2 }, 88);
     expect(studentSrv.unbind).toHaveBeenCalledWith(1, 7, 3, 88);
   });
+
+  it('账号绑定与解绑把学生ID与账号ID交给服务', async () => {
+    const { controller, studentSrv } = controllerOf();
+
+    await controller.bindAccount(1, 7, { userId: 5 }, 88);
+    await controller.unbindAccount(1, 7, 88);
+
+    expect(studentSrv.bindAccount).toHaveBeenCalledWith(1, 7, 5, 88);
+    expect(studentSrv.unbindAccount).toHaveBeenCalledWith(1, 7, 88);
+  });
 });
 
 describe('StudentController 的角色门禁', () => {
@@ -108,13 +120,16 @@ describe('StudentController 的角色门禁', () => {
     expect(rolesOf('relations')).toEqual([ROLE_ADMIN]);
     expect(rolesOf('bind')).toEqual([ROLE_ADMIN]);
     expect(rolesOf('unbind')).toEqual([ROLE_ADMIN]);
+    // 注：绑定登录账号也仅管理员 —— 家长不能决定孩子用哪个账号登录
+    expect(rolesOf('bindAccount')).toEqual([ROLE_ADMIN]);
+    expect(rolesOf('unbindAccount')).toEqual([ROLE_ADMIN]);
   });
 
   it('每个接口都声明了角色 —— 漏一个就是所有登录用户都能进', () => {
     const methods = Object.getOwnPropertyNames(
       StudentController.prototype,
     ).filter((name) => name !== 'constructor');
-    expect(methods).toHaveLength(7);
+    expect(methods).toHaveLength(9);
     for (const name of methods) {
       expect(rolesOf(name).length).toBeGreaterThan(0);
     }

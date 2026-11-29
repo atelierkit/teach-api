@@ -1,6 +1,7 @@
 // 外部依赖
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -8,7 +9,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, ILike, In, Repository } from 'typeorm';
 // 内部依赖
-import { ROLE_PARENT, ROLE_TEACHER, UserService } from '@shared';
+import { ROLE_PARENT, ROLE_STUDENT, ROLE_TEACHER, UserService } from '@shared';
 import {
   RELATION_ACTIVE,
   RELATION_PARENT,
@@ -276,6 +277,121 @@ export class StudentService {
         ...(values.name === undefined ? {} : { name: values.name.trim() }),
         ...(values.grade === undefined ? {} : { grade: values.grade.trim() }),
         update: { userId, operate: 'update', operateId: 0, reqId, at },
+      },
+    );
+    return this.show(userId, id);
+  }
+
+  /**
+   * 绑定登录账号到学生档案（仅管理员）
+   *
+   * 三条校验：
+   * 1. 目标账号必须存在且具备 `student` 角色 —— 把家长账号绑上去不会让它变成学生
+   *    （`scopeOf()` 按角色判定），只会制造“这行到底代表谁”的歧义；
+   * 2. 一个账号只能绑一份档案（库里有部分唯一索引兜底，这里先给出可读的 409）；
+   * 3. 重复绑定同一账号是幂等的，不报错。
+   *
+   * @param userId 当前用户ID
+   * @param id 学生ID
+   * @param accountUserId 目标账号ID
+   * @param reqId 请求ID
+   * @returns 绑定后的学生视图
+   * @throws NotFoundException 学生或账号不存在时抛出
+   * @throws BadRequestException 账号不是学生角色时抛出
+   * @throws ConflictException 账号已绑定其它学生时抛出
+   */
+  async bindAccount(
+    userId: number,
+    id: number,
+    accountUserId: number,
+    reqId: number,
+  ): Promise<StudentView> {
+    await this.assertAdmin(userId);
+    /** 目标学生 */
+    const student = await this.studentRepository.findOne({ where: { id } });
+    if (!student) {
+      throw new NotFoundException('学生不存在');
+    }
+    if (student.accountUserId === accountUserId) {
+      return toView(student);
+    }
+    /** 目标账号 */
+    const account = await this.userSrv.show(accountUserId, 'status');
+    if (!account) {
+      throw new NotFoundException('账号不存在');
+    }
+    if (!account.roles?.includes(ROLE_STUDENT)) {
+      throw new BadRequestException('该账号不是学生角色');
+    }
+    /** 已经绑定该账号的档案 */
+    const bound = await this.studentRepository.findOne({
+      where: { accountUserId },
+    });
+    if (bound && bound.id !== id) {
+      throw new ConflictException('该账号已绑定其它学生');
+    }
+    /** 操作时间 */
+    const at = Date.now();
+    try {
+      await this.studentRepository.update(
+        { id },
+        {
+          accountUserId,
+          update: {
+            userId,
+            operate: 'bind_account',
+            operateId: 0,
+            reqId,
+            at,
+          },
+        },
+      );
+    } catch (error) {
+      // 注：并发绑定同一账号时唯一索引会抛 23505；`DbErrorFilter` 只记日志并按 500 返回，
+      // 不翻译的话前端只能看到 Internal server error
+      if ((error as { code?: string }).code === '23505') {
+        throw new ConflictException('该账号已绑定其它学生');
+      }
+      throw error;
+    }
+    return this.show(userId, id);
+  }
+
+  /**
+   * 解除学生档案的账号绑定（仅管理员）
+   *
+   * @param userId 当前用户ID
+   * @param id 学生ID
+   * @param reqId 请求ID
+   * @returns 解除后的学生视图
+   * @throws NotFoundException 学生不存在时抛出
+   */
+  async unbindAccount(
+    userId: number,
+    id: number,
+    reqId: number,
+  ): Promise<StudentView> {
+    await this.assertAdmin(userId);
+    /** 目标学生 */
+    const student = await this.studentRepository.findOne({ where: { id } });
+    if (!student) {
+      throw new NotFoundException('学生不存在');
+    }
+    if (student.accountUserId === null) {
+      // 幂等：本来就没绑，直接返回当前数据
+      return toView(student);
+    }
+    await this.studentRepository.update(
+      { id },
+      {
+        accountUserId: null,
+        update: {
+          userId,
+          operate: 'unbind_account',
+          operateId: 0,
+          reqId,
+          at: Date.now(),
+        },
       },
     );
     return this.show(userId, id);

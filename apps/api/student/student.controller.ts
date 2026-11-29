@@ -20,6 +20,7 @@ import {
   UserId,
 } from '@shared';
 import {
+  StudentAccountDto,
   StudentCreateDto,
   StudentQueryDto,
   StudentRelationCreateDto,
@@ -106,6 +107,47 @@ export class StudentController {
     @ReqId() reqId: number,
   ) {
     return this.studentSrv.update(userId, id, values, reqId);
+  }
+
+  /**
+   * 绑定登录账号到学生档案
+   *
+   * 注：仅管理员 —— 家长只能管理“谁可以看孩子”，不能决定“孩子用哪个账号登录”。
+   * 档案没有账号时学生端无法登录（`accountUserId` 为空 ⇒ 可见范围为空）。
+   *
+   * @param userId 当前用户ID
+   * @param id 学生ID
+   * @param values 目标账号
+   * @param reqId 请求ID
+   * @returns 绑定后的学生视图
+   */
+  @Post(':id/account')
+  @Allow(ROLE_ADMIN)
+  bindAccount(
+    @UserId() userId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() values: StudentAccountDto,
+    @ReqId() reqId: number,
+  ) {
+    return this.studentSrv.bindAccount(userId, id, values.userId, reqId);
+  }
+
+  /**
+   * 解除学生档案的账号绑定
+   *
+   * @param userId 当前用户ID
+   * @param id 学生ID
+   * @param reqId 请求ID
+   * @returns 解除后的学生视图
+   */
+  @Delete(':id/account')
+  @Allow(ROLE_ADMIN)
+  unbindAccount(
+    @UserId() userId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @ReqId() reqId: number,
+  ) {
+    return this.studentSrv.unbindAccount(userId, id, reqId);
   }
 
   /**

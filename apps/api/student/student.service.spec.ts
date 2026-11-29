@@ -47,6 +47,12 @@ function serviceOf(
     students?: StudentEntity[];
     relations?: { studentId: number; relation: string }[];
     ownStudentId?: number | null;
+    /** 已绑定该账号的档案ID（用于绑定冲突用例） */
+    boundStudentId?: number;
+    /** 目标账号缺失的账号ID */
+    accountMissing?: number;
+    /** 目标账号的角色，默认 student */
+    accountRoles?: string[];
   } = {},
 ) {
   /** 角色 */
@@ -60,7 +66,8 @@ function serviceOf(
     find: vi.fn(async (_arg: unknown) => students),
     findOne: vi.fn(async (arg: { where: Record<string, unknown> }) => {
       if ('accountUserId' in arg.where) {
-        return options.ownStudentId ? { id: options.ownStudentId } : null;
+        const own = options.boundStudentId ?? options.ownStudentId;
+        return own ? { id: own } : null;
       }
       return students.find((row) => row.id === arg.where['id']) ?? null;
     }),
@@ -79,7 +86,17 @@ function serviceOf(
     })),
   };
   /** 用户服务替身 */
-  const userSrv = { show: vi.fn(async () => ({ id: 1, roles })) };
+  const userSrv = {
+    show: vi.fn(async (id: number) => {
+      if (options.accountMissing === id) {
+        return null;
+      }
+      return {
+        id,
+        roles: id === 5 ? (options.accountRoles ?? ['student']) : roles,
+      };
+    }),
+  };
   /** 被测服务 */
   const service = new StudentService(
     studentRepository as never,
@@ -529,5 +546,138 @@ describe('关联账号的查询与维护', () => {
       NotFoundException,
     );
     expect(relationRepository.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('绑定登录账号', () => {
+  it('管理员把学生账号绑到档案', async () => {
+    const { service, studentRepository } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 1 })],
+    });
+
+    await service.bindAccount(9, 1, 5, 88);
+
+    expect(studentRepository.update).toHaveBeenCalledWith(
+      { id: 1 },
+      expect.objectContaining({ accountUserId: 5 }),
+    );
+  });
+
+  it('非管理员不能绑定', async () => {
+    const { service, studentRepository } = serviceOf({
+      roles: ['parent'],
+      students: [studentOf({ id: 1 })],
+    });
+
+    await expect(service.bindAccount(9, 1, 5, 88)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(studentRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('学生不存在 → 404', async () => {
+    const { service } = serviceOf({ roles: ['admin'], students: [] });
+
+    await expect(service.bindAccount(9, 1, 5, 88)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('账号不存在 → 404', async () => {
+    const { service } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 1 })],
+      accountMissing: 5,
+    });
+
+    await expect(service.bindAccount(9, 1, 5, 88)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('目标账号不是学生角色 → 400（家长账号绑上去不会变成学生）', async () => {
+    const { service } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 1 })],
+      accountRoles: ['parent'],
+    });
+
+    await expect(service.bindAccount(9, 1, 5, 88)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('账号已绑定其它学生 → 409', async () => {
+    const { service } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 1 })],
+      boundStudentId: 2,
+    });
+
+    await expect(service.bindAccount(9, 1, 5, 88)).rejects.toThrow(
+      '该账号已绑定其它学生',
+    );
+  });
+
+  it('重复绑定同一账号：幂等，不再写库', async () => {
+    const { service, studentRepository } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 1, accountUserId: 5 })],
+    });
+
+    await service.bindAccount(9, 1, 5, 88);
+
+    expect(studentRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('并发唯一冲突（23505）翻译成 409，而不是 500', async () => {
+    const { service, studentRepository } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 1 })],
+    });
+    studentRepository.update.mockRejectedValueOnce({ code: '23505' });
+
+    await expect(service.bindAccount(9, 1, 5, 88)).rejects.toThrow(
+      '该账号已绑定其它学生',
+    );
+  });
+});
+
+describe('解除账号绑定', () => {
+  it('管理员解除绑定，账号置空', async () => {
+    const { service, studentRepository } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 1, accountUserId: 5 })],
+    });
+
+    await service.unbindAccount(9, 1, 88);
+
+    expect(studentRepository.update).toHaveBeenCalledWith(
+      { id: 1 },
+      expect.objectContaining({ accountUserId: null }),
+    );
+  });
+
+  it('本来没绑：幂等，不再写库', async () => {
+    const { service, studentRepository } = serviceOf({
+      roles: ['admin'],
+      students: [studentOf({ id: 1, accountUserId: null })],
+    });
+
+    await service.unbindAccount(9, 1, 88);
+
+    expect(studentRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('非管理员不能解绑', async () => {
+    const { service } = serviceOf({
+      roles: ['parent'],
+      students: [studentOf({ id: 1, accountUserId: 5 })],
+    });
+
+    await expect(service.unbindAccount(9, 1, 88)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 });

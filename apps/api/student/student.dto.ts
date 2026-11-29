@@ -58,6 +58,14 @@ export class StudentRelationCreateDto {
   relation?: string;
 }
 
+/** 绑定登录账号到学生档案 */
+export class StudentAccountDto {
+  /** 目标账号ID，注：必须是具备 student 角色的账号 */
+  @IsInt({ message: '账号ID必须是整数' })
+  @Min(1, { message: '账号ID不合法' })
+  userId!: number;
+}
+
 /** 学生列表查询 */
 export class StudentQueryDto {
   /** 姓名关键字 */
