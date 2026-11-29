@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { OperateService } from '@shared';
 import type { StudentScope } from '../student/student.scope.js';
 import type { StudentService } from '../student/student.service.js';
+import { startOfNextDay } from '../review/review.schedule.js';
 import { WrongQuestionEntity } from './wrong-question.entity.js';
 import type { WrongQuestionView } from './wrong-question.query.service.js';
 import type { WrongQuestionQueryService } from './wrong-question.query.service.js';
@@ -163,10 +164,17 @@ describe('修正（仅草稿）', () => {
 });
 
 describe('确认', () => {
-  it('草稿确认：记一条操作日志，写 confirmed，条件带来源状态守卫', async () => {
+  it('草稿确认：记一条操作日志，写 confirmed 并把复习排到次日 0 点', async () => {
     const { service, questionRepository, operateSrv } = serviceOf();
+    /** 固定时钟，注：不固定就无法断言“次日 0 点” */
+    const now = Date.UTC(2026, 10, 29, 2, 0, 0);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
 
-    await service.confirm(7, 21, 88);
+    try {
+      await service.confirm(7, 21, 88);
+    } finally {
+      clock.mockRestore();
+    }
 
     expect(operateSrv.create).toHaveBeenCalledWith(
       'wrong_question',
@@ -178,6 +186,8 @@ describe('确认', () => {
     expect(status.type).toBe('in');
     expect(status.value).toEqual(['draft']);
     expect(value.status).toBe('confirmed');
+    // 注：确认后的题次日才到期；写成 0 会被队列当成“立即到期”
+    expect(value.nextReviewAt).toBe(startOfNextDay(now));
     expect(value.update).toMatchObject({
       userId: 7,
       operate: 'confirm',

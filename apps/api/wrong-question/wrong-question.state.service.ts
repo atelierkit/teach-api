@@ -20,6 +20,7 @@ import {
   WrongQuestionQueryService,
   type WrongQuestionView,
 } from './wrong-question.query.service.js';
+import { startOfNextDay } from '../review/review.schedule.js';
 import { planTransition, sourceStatusesOf } from './wrong-question.state.js';
 
 /**
@@ -156,6 +157,8 @@ export class WrongQuestionStateService {
     if (plan.next === null) {
       return this.querySrv.show(userId, id);
     }
+    /** 操作时间 */
+    const at = Date.now();
     /** 操作序号 */
     const operateId = await this.operateSrv.create(
       'wrong_question',
@@ -167,12 +170,15 @@ export class WrongQuestionStateService {
       { id, status: In(sourceStatusesOf('confirm')) },
       {
         status: plan.next,
+        // 注：确认后**次日**才进复习队列（产品决策）—— 刚录完就让孩子重做体验很差。
+        // 少了这一句，新确认的题 `next_review_at` 仍是 0，会被复习队列当成“立即到期”
+        nextReviewAt: startOfNextDay(at),
         update: {
           userId,
           operate: 'confirm',
           operateId,
           reqId,
-          at: Date.now(),
+          at,
         },
       },
     );
