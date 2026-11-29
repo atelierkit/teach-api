@@ -152,7 +152,7 @@ export class CaptureService {
       return {
         imageId: Number(result.identifiers[0].id),
         deduped: false,
-        imageUrl: storage.url(key),
+        imageUrl: await storage.url(key),
       };
     } catch (error) {
       // 落库失败先删掉刚写的文件，避免留下无人引用的孤儿文件
@@ -191,14 +191,15 @@ export class CaptureService {
    * @param deduped 是否重复
    * @returns 上传结果
    */
-  private resultOf(
+  private async resultOf(
     entity: CaptureImageEntity,
     deduped: boolean,
-  ): CaptureUploadResult {
+  ): Promise<CaptureUploadResult> {
     return {
       imageId: entity.id,
       deduped,
-      imageUrl: fileStorage().url(entity.path),
+      // 注：S3 私有桶每次现签 URL，所以这里是异步；本地驱动直接返回静态路径
+      imageUrl: await fileStorage().url(entity.path),
     };
   }
 

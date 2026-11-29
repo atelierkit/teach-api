@@ -78,6 +78,15 @@
 - **vitest 不做类型检查**（`tsconfig.app.json` 排除了 `*.spec.ts`），spec 的类型错误要另跑 `tsc --noEmit` 才看得见。
 - 纯逻辑（状态迁移、幂等键、复习调度）必须抽成独立文件再测，不要塞进 controller。
 
+## 文件存储
+
+- 业务只依赖 `shared/storage` 的 `FileStorage`（`put` / `remove` / `url`），**DB 只存 key，不存 URL**。
+- `STORAGE_DRIVER=local|s3`：`local` 落 `UPLOAD_DIR` 并由 `/static/` 托管；`s3` 走 MinIO / OSS / S3。
+- S3 一律**私有桶 + 预签名 GET**（默认 1 小时）：`url()` 是异步的，调用方必须 `await`。
+- 写入/删除用内部地址 `S3_ENDPOINT`，签名用对外地址 `S3_PUBLIC_ENDPOINT` —— 签名包含 Host，
+  两者混用会 `SignatureDoesNotMatch`；MinIO 必须 `forcePathStyle`。
+- 配置缺失时**直接报错**，不静默回退本地（否则容器重建即丢文件）。
+
 ## 环境
 
 - `.env` 从 `.env.example` 复制，**不入库**。

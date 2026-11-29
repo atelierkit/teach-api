@@ -79,6 +79,6 @@ export class AvatarService {
     this.logger.log(
       `用户 ${userId} 更新头像：${key}（${file.buffer.length} 字节，声明类型 ${file.mimetype ?? '未知'}）`,
     );
-    return { avatar: storage.url(key) };
+    return { avatar: await storage.url(key) };
   }
 }
