@@ -17,6 +17,7 @@
 | `apps/api/shared/api-key` | 学生 API Key（`teach_api_keys`，**Key 即身份**，一人一把） |
 | `apps/api/database` | 数据源参数、实体清单 `ENTITIES`、迁移（**表结构的唯一来源**，见 `docs/database.md`） |
 | `apps/api/knowledge` | 知识点（`teach_knowledge_points`，扁平共享词表；**不提供删除**，下线用 `status:false`） |
+| `apps/api/review` | 复习（队列 / 结果 / 掌握；三档间隔调度与 `+08:00` 日界见 `review.schedule.ts`） |
 | `apps/api/{stats}` | 教辅项目新增业务（待建） |
 | `libs/` | 空占位，暂无共享库 |
 | `apps/api/test` | e2e 辅助 |
