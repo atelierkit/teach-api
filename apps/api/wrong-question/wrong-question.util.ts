@@ -1,19 +1,21 @@
 // 内部依赖
 import type { CreateEntity, UpdateEntity, ValidationField } from '@shared';
 import { PG_UNIQUE_VIOLATION } from '../capture/capture.constant.js';
-import type { QuestionItemDto } from './wrong-question.dto.js';
+import type { QuestionItemDto, ThinkingStepDto } from './wrong-question.dto.js';
 import {
   QUESTION_DRAFT,
   QUESTION_INCOMPLETE,
+  SOLUTION_SOURCE_AGENT,
   VERDICT_UNKNOWN,
 } from './wrong-question.constant.js';
 import type {
   CauseTag,
   QuestionStatus,
   QuestionType,
+  SolutionSource,
   Verdict,
 } from './wrong-question.constant.js';
-import type { QuestionOption } from './wrong-question.entity.js';
+import type { QuestionOption, ThinkingStep } from './wrong-question.entity.js';
 
 /**
  * 批量提交的逐题结果
@@ -79,6 +81,14 @@ export interface QuestionContent {
   nodeIds: string[];
   /** 错因标签 */
   causeTags: CauseTag[];
+  /** 错误情况 */
+  errorAnalysis: string;
+  /** 正确解法 */
+  solution: string;
+  /** 解题思维链 */
+  thinkingChain: ThinkingStep[] | null;
+  /** 解析来源 */
+  solutionSource: SolutionSource;
   /** 难度 */
   difficulty: number;
   /** 识别置信度 */
@@ -193,9 +203,36 @@ export function questionContentOf(item: QuestionItemDto): QuestionContent {
     verdict: item.verdict ?? VERDICT_UNKNOWN,
     nodeIds: item.nodeIds ?? [],
     causeTags: item.causeTags ?? [],
+    errorAnalysis: item.errorAnalysis ?? '',
+    solution: item.solution ?? '',
+    thinkingChain: thinkingStepsOf(item.thinkingChain),
+    solutionSource: item.solutionSource ?? SOLUTION_SOURCE_AGENT,
     difficulty: item.difficulty ?? 3,
     confidence: item.confidence ?? 0,
   };
+}
+
+/**
+ * 把思维链 DTO 规范成入库形态
+ *
+ * 注 1：显式映射成纯对象，不直接把 DTO 实例塞进 jsonb —— 将来给 DTO 加属性或方法时，
+ * 那些东西会跟着被序列化进库，而库里的形状应当只由实体接口决定。
+ * 注 2：空数组一律落 `null`。前端只判 `chain?.length` 一处，不必区分"空数组"与"没有"。
+ *
+ * @param steps 提交的思维链
+ * @returns 入库形态，无有效步骤时为 null
+ */
+export function thinkingStepsOf(
+  steps: readonly ThinkingStepDto[] | undefined,
+): ThinkingStep[] | null {
+  if (!steps?.length) {
+    return null;
+  }
+  /** 去掉空步骤：DTO 已拦过一遍，这里兜住未经管道的内部调用 */
+  const cleaned = steps
+    .map((step) => ({ title: step.title.trim(), detail: step.detail.trim() }))
+    .filter((step) => step.title && step.detail);
+  return cleaned.length ? cleaned : null;
 }
 
 /**

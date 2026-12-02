@@ -9,6 +9,7 @@ import {
   questionInsertOf,
   questionUpdateOf,
   splitByComplete,
+  thinkingStepsOf,
 } from './wrong-question.util.js';
 
 /**
@@ -100,6 +101,10 @@ describe('questionContentOf', () => {
       verdict: 'unknown',
       nodeIds: [],
       causeTags: [],
+      errorAnalysis: '',
+      solution: '',
+      thinkingChain: null,
+      solutionSource: 'agent',
       difficulty: 3,
       confidence: 0,
     });
@@ -138,6 +143,53 @@ describe('questionContentOf', () => {
       difficulty: 4,
       confidence: 0.42,
     });
+  });
+
+  it('解析字段原样落库，思维链转成纯对象', () => {
+    expect(
+      questionContentOf(
+        itemOf({
+          errorAnalysis: '因式分解后只取了正根，漏掉 x+1=0 这一支。',
+          solution: '$(x-3)(x+1)=0$，故 $x_1=3,\\ x_2=-1$。',
+          thinkingChain: [
+            { title: '识别题型', detail: '一元二次方程，优先因式分解。' },
+            { title: '分别令因式为 0', detail: '两个因式各给一个根。' },
+          ],
+          solutionSource: 'parent',
+        }),
+      ),
+    ).toMatchObject({
+      errorAnalysis: '因式分解后只取了正根，漏掉 x+1=0 这一支。',
+      solution: '$(x-3)(x+1)=0$，故 $x_1=3,\\ x_2=-1$。',
+      thinkingChain: [
+        { title: '识别题型', detail: '一元二次方程，优先因式分解。' },
+        { title: '分别令因式为 0', detail: '两个因式各给一个根。' },
+      ],
+      solutionSource: 'parent',
+    });
+  });
+});
+
+describe('thinkingStepsOf', () => {
+  it('没有步骤时落 null，而不是空数组', () => {
+    // 注：前端只判 chain?.length 一处，不必区分"空数组"与"没生成"
+    expect(thinkingStepsOf(undefined)).toBeNull();
+    expect(thinkingStepsOf([])).toBeNull();
+  });
+
+  it('过滤掉正文为空的残步，全部为空时仍落 null', () => {
+    expect(
+      thinkingStepsOf([
+        { title: '第一步', detail: '  ' },
+        { title: '  ', detail: '有正文没标题' },
+      ]),
+    ).toBeNull();
+  });
+
+  it('保留有效步骤并去掉两端空白', () => {
+    expect(
+      thinkingStepsOf([{ title: ' 识别题型 ', detail: ' 优先因式分解。 ' }]),
+    ).toEqual([{ title: '识别题型', detail: '优先因式分解。' }]);
   });
 });
 
