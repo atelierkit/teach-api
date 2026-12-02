@@ -330,8 +330,12 @@ describe('题干不完整（待重拍）', () => {
 
 describe('自动确认', () => {
   it('高置信度的明确错题 → confirmed，复习时间排到次日 0 点，operate 记 auto-confirm', async () => {
+    // 注 1：时间点用 `Date.UTC` 显式给，不能用 `new Date(2026, 11, 2, 19)` ——
+    // 后者按**运行环境的本地时区**解释，本机 GMT+8 下恰好对，CI 的 UTC 下会差 8 小时，
+    // 断言必然失败（2026-12-02 实测踩中）。
+    // 注 2：`startOfNextDay` 固定按 +08:00 计算，所以"北京时间 12-03 00:00"= UTC 12-02 16:00。
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 11, 2, 19, 0, 0));
+    vi.setSystemTime(Date.UTC(2026, 11, 2, 11, 0, 0));
     try {
       const { service, questionRepository } = serviceOf();
       /** 入库列 */
@@ -351,7 +355,7 @@ describe('自动确认', () => {
 
       expect(result).toEqual([{ id: 31, seq: 1, status: 'confirmed' }]);
       expect(columns().status).toBe('confirmed');
-      expect(columns().nextReviewAt).toBe(new Date(2026, 11, 3, 0, 0, 0).getTime());
+      expect(columns().nextReviewAt).toBe(Date.UTC(2026, 11, 2, 16, 0, 0));
       // 注：能分清"人确认的"与"机器放的"
       expect(columns().update.operate).toBe('auto-confirm');
     } finally {
