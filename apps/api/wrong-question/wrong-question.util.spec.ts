@@ -8,6 +8,7 @@ import {
   questionContentOf,
   questionInsertOf,
   questionUpdateOf,
+  shouldAutoConfirm,
   splitByComplete,
   thinkingStepsOf,
 } from './wrong-question.util.js';
@@ -245,5 +246,45 @@ describe('isUniqueViolation', () => {
     expect(isUniqueViolation({ code: '08006' })).toBe(false);
     expect(isUniqueViolation(new Error('连接中断'))).toBe(false);
     expect(isUniqueViolation(null)).toBe(false);
+  });
+});
+
+describe('shouldAutoConfirm', () => {
+  it('完整 + 置信度达标 + 明确判错 → 自动确认', () => {
+    expect(
+      shouldAutoConfirm({ complete: true, confidence: 0.9, verdict: 'wrong' }),
+    ).toBe(true);
+  });
+
+  it('门槛是 >= 0.75，0.74 留草稿、0.75 刚好放行', () => {
+    expect(
+      shouldAutoConfirm({ complete: true, confidence: 0.74, verdict: 'wrong' }),
+    ).toBe(false);
+    expect(
+      shouldAutoConfirm({ complete: true, confidence: 0.75, verdict: 'wrong' }),
+    ).toBe(true);
+  });
+
+  it('判定不明或判对时不自动确认 —— 前者没定"错没错"，后者不该进错题本', () => {
+    expect(
+      shouldAutoConfirm({
+        complete: true,
+        confidence: 0.99,
+        verdict: 'unknown',
+      }),
+    ).toBe(false);
+    expect(
+      shouldAutoConfirm({ complete: true, confidence: 0.99, verdict: 'right' }),
+    ).toBe(false);
+  });
+
+  it('没给置信度时按 0 处理，不自动确认', () => {
+    expect(shouldAutoConfirm({ complete: true, verdict: 'wrong' })).toBe(false);
+  });
+
+  it('题干不完整一律不自动确认', () => {
+    expect(
+      shouldAutoConfirm({ complete: false, confidence: 1, verdict: 'wrong' }),
+    ).toBe(false);
   });
 });

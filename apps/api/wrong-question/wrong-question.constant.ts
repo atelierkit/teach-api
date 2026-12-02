@@ -160,3 +160,13 @@ export const THINKING_CHAIN_MAX_STEPS = 20;
 export const THINKING_STEP_TITLE_MAX = 120;
 /** 单步正文最大长度 */
 export const THINKING_STEP_DETAIL_MAX = 4000;
+
+/**
+ * 自动确认的置信度门槛
+ *
+ * 注：`>= 0.75` 才直接进「已确认」。这个数不是拍出来的 —— 它要配合 agent 的
+ * 输出规则看：agent 在信息不足时被要求把 confidence 压到 0.6 以下（设计 §6.2），
+ * 门槛放在两者之间，才能让"看不清的题"稳定落到草稿、等人工复核。
+ * 低于它不报错、也不丢，只是留在 `draft`。
+ */
+export const AUTO_CONFIRM_MIN_CONFIDENCE = 0.75;

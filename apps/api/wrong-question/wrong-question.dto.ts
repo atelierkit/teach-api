@@ -305,6 +305,19 @@ export class QuestionBatchDto {
   @ValidateNested({ each: true })
   @Type(() => QuestionItemDto)
   items!: QuestionItemDto[];
+
+  /**
+   * 是否允许服务端按置信度自动确认
+   *
+   * 注 1：默认 `true` —— 录入即复习，逐条人工确认会让家长在第 3 题放弃。
+   * 注 2：只影响**本次新建**的行。重复提交覆盖既有题时保留原状态，
+   * 否则重识别会把已掌握的题打回待复习（见 `QuestionUpdate` 的注释）。
+   * 注 3：传 `false` 时全部落 `draft`，供"我想先看看再入库"的场景。
+   */
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean({ message: '自动确认标记必须是真/假' })
+  autoConfirm?: boolean;
 }
 
 /**
